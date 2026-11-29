@@ -26,9 +26,10 @@ Why this is needed: the dashboard is an existing public website that students us
 1. Install the app on a subreddit you moderate (the playtest subreddit is fine).
 2. Set the app's settings (from the app's directory, with the [Devvit CLI](https://developers.reddit.com/docs)):
    - `npx devvit settings set homeSubreddit`: the name of that subreddit. Only this installation syncs; any other installation does nothing, so two installations can never write to the database at once.
-   - `npx devvit settings set supabaseSecretKey`: the database's secret key (stored as a secret).
+   - `npx devvit settings set supabaseSecretKey`: the database's secret key (stored as a secret). Used only by the sync, to write.
+   - `npx devvit settings set supabasePublishableKey`: the database's public, read-only key. Used only by the dashboard post, to read.
    - `npx devvit settings set excludedComments` (optional): links or ids of comments whose authors asked to be left out, separated by spaces or commas.
-3. That's all: a scheduled task runs every minute. Each run works for about 20 seconds and saves its progress, so a full read of every thread takes 15–20 minutes; it then updates the database and starts the next read about 20 hours after the last one began.
+3. That's all: a scheduled task runs every 5 minutes. Each run works for about 20 seconds and saves its progress, so a full read of every thread takes about an hour; it then updates the database and starts the next read about 20 hours after the last one began.
 
 ## Using it
 

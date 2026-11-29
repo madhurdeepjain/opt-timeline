@@ -22,7 +22,7 @@ export const SUPABASE_URL = 'https://eynetgcapnwsmiapvzme.supabase.co'
  * Devvit documents a 30 s limit per request (in practice requests were killed
  * at ~90 s, without an error and often before `finally` runs). A run stops
  * itself well inside the documented limit and saves its progress as it goes;
- * the scheduler runs one every minute, so a full read still takes ~15-20 min.
+ * the scheduler runs one every 5 minutes, so a full read takes about an hour.
  */
 export const RUN_BUDGET_MS = 22_000
 

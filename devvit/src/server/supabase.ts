@@ -1,6 +1,9 @@
 // Writes the merged application records to the Supabase project behind the
 // dashboard, through its REST API (PostgREST). Only extracted fields are sent:
 // no comment text, no usernames or account ids.
+//
+// Two keys, both app settings: the sync writes with `supabaseSecretKey`; the
+// dashboard post only reads, with `supabasePublishableKey` (public, read-only).
 
 import {settings} from '@devvit/web/server'
 import {SUPABASE_URL} from './config.ts'
@@ -9,24 +12,28 @@ import type {AppRecord, Known} from './records.ts'
 const UPSERT_BATCH = 500
 const PAGE = 1000
 
-async function secretKey(): Promise<string> {
-  const key = await settings.get<string>('supabaseSecretKey')
-  if (!key)
-    throw Error(
-      'supabaseSecretKey is not set: run `npx devvit settings set supabaseSecretKey`',
-    )
-  return key
+type KeyName = 'supabaseSecretKey' | 'supabasePublishableKey'
+
+async function key(name: KeyName): Promise<string> {
+  const value = await settings.get<string>(name)
+  if (!value)
+    throw Error(`${name} is not set: run \`npx devvit settings set ${name}\``)
+  return value
 }
 
 async function request(
   method: 'GET' | 'POST' | 'DELETE',
   path: string,
-  {body, prefer, range}: {body?: unknown; prefer?: string; range?: string} = {},
+  {
+    body,
+    prefer,
+    range,
+    keyName = 'supabaseSecretKey',
+  }: {body?: unknown; prefer?: string; range?: string; keyName?: KeyName} = {},
 ): Promise<Response> {
-  const key = await secretKey()
   const headers: Record<string, string> = {
-    // Supabase's secret keys go in `apikey` only (they aren't JWTs).
-    apikey: key,
+    // Supabase's new-style keys go in `apikey` only (they aren't JWTs).
+    apikey: await key(keyName),
     'Content-Type': 'application/json',
   }
   if (prefer) headers.Prefer = prefer
@@ -97,16 +104,16 @@ export async function fetchApproved(): Promise<{
     const rsp = await request(
       'GET',
       `timeline?select=${cols}&days_to_approval=not.is.null&order=comment_id`,
-      {
-        range: `${from}-${from + PAGE - 1}`,
-      },
+      {range: `${from}-${from + PAGE - 1}`, keyName: 'supabasePublishableKey'},
     )
     const page = (await rsp.json()) as StatsRow[]
     rows.push(...page)
     if (page.length < PAGE) break
   }
   const meta = (await (
-    await request('GET', 'meta?select=scraped_at&id=eq.1')
+    await request('GET', 'meta?select=scraped_at&id=eq.1', {
+      keyName: 'supabasePublishableKey',
+    })
   ).json()) as {scraped_at: string | null}[]
   return {rows, scrapedAt: meta[0]?.scraped_at ?? null}
 }
