@@ -16,9 +16,7 @@
     "redis": true,
     "http": {
       "enable": true,
-      "domains": [
-        "eynetgcapnwsmiapvzme.supabase.co"
-      ]
+      "domains": ["eynetgcapnwsmiapvzme.supabase.co"]
     }
   },
   "settings": {
