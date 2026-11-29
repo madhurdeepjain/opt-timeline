@@ -38,7 +38,6 @@ function asNum(v: unknown): number | null {
 function mapRow(row: Record<string, unknown>): TimelineRecord {
   return {
     comment_id: String(row.comment_id ?? ''),
-    author: String(row.author ?? ''),
     created_utc: String(row.created_utc ?? ''),
     subreddit: String(row.subreddit ?? ''),
     permalink: String(row.permalink ?? ''),
@@ -64,7 +63,6 @@ function mapRow(row: Record<string, unknown>): TimelineRecord {
     service_center: asStr(row.service_center),
     days_to_approval: asNum(row.days_to_approval),
     days_to_card: asNum(row.days_to_card),
-    raw_text: String(row.raw_text ?? ''),
   }
 }
 

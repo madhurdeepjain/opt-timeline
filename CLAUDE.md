@@ -4,17 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-**Scraper** (Python, managed by `uv`):
+**Reddit app** (`devvit/`, TypeScript on Reddit's Developer Platform):
 ```bash
-cd scraper
-uv sync                        # install dependencies
-uv run scrape                  # fetch all threads → Supabase (or CSV if no Supabase env)
-uv run scrape --csv            # force CSV output even when Supabase env is set
-uv run scrape --no-merge       # ignore existing records; treat this run as the full set
-uv run scrape -v               # verbose: print each matched record
-uv run scrape -y               # skip the confirm-before-write prompt (auto-skipped when not a TTY)
-uv run scrape --check-threads  # list OPT timeline megathreads missing from config.THREADS
-uv run python -m unittest discover -s tests   # parser + merge tests (run by the daily job before scraping)
+cd devvit
+npm install        # also applies patches/ to @devvit/reddit (postinstall)
+npm test           # tsc + biome + node:test unit tests + esbuild build
+npm run playtest   # build, upload and install on the private test subreddit (opt_timeline_dev), watch for changes
+npx devvit settings set homeSubreddit       # one-time: the one installation that syncs (opt_timeline_dev)
+npx devvit settings set supabaseSecretKey   # one-time: the Supabase secret key, stored as a secret app setting
+npm run publish    # upload a version for Reddit review
 ```
 
 **Dashboard** (Next.js):
@@ -29,42 +27,51 @@ npm run lint   # eslint flat config (eslint.config.mjs)
 ## Architecture
 
 ```
-scraper/   → Python package (uv/hatchling), entry-point: scrape
-dashboard/ → Next.js 16 App Router, single-page client component
+devvit/    → Reddit app (Devvit Web, server only): reads the megathreads, parses, merges, pushes to Supabase
+dashboard/ → Next.js 16 App Router, single-page client component + /privacy and /terms
 supabase/  → schema migrations + CLI config
 ```
 
+Reddit closed its public Data API to new requests (Nov 2025) and since ~Oct 2026 blocks `/api/morechildren` and `/api/info` outside it, which ended the old cookie-based Python scraper (removed; it's in git history). The Devvit app is the only data source.
+
 ### Data pipeline
 
-1. `uv run scrape` fetches each thread's top-level comments **directly from Reddit** using a browser session cookie (`REDDIT_COOKIE`) or bearer token (`REDDIT_TOKEN`); unauthenticated `.json` requests get 403. It parses template-style comments, merges with existing records, merges each author's posts into one record per application, and **upserts to Supabase** (`timeline` + `meta` tables). Falls back to CSV (`dashboard/data/`) only when Supabase env vars are absent or `--csv` is passed. Any fetch failure aborts the run with exit 1 before anything is written, so `meta.scraped_at` is never bumped on stale data and the Action shows red. `fetcher._get` retries 429s, 5xx and network errors first; a 403 (`AuthError`, expired cookie) fails immediately.
-2. `dashboard/src/app/page.tsx` (`'use client'`) reads `timeline` + `meta` **directly from Supabase** via the publishable key (`lib/supabase.ts`, paginated past PostgREST's 1000-row cap) on mount and holds the full record set in state. **All filtering is client-side.** The dashboard has no CSV/local data path.
+1. The app's scheduled task (`devvit.json` `scheduler.tasks.sync`, every minute) calls `sync.tick()`, which advances a resumable state machine kept in Redis: **read** each thread in `config.THREADS` with `reddit.getComments` (top-level only), **lookup** the ids that never came back one by one, **finishing** (this cycle's records replace the last cycle's; idempotent, so a killed run resumes it), **done**, and once every thread is done, **push**: merge each author's posts and replace the Supabase `timeline` table (+ `meta.scraped_at` = when the read finished). A new cycle starts `CYCLE_INTERVAL_MS` (20 h) after the last began. Only the installation on the `homeSubreddit` setting runs (each installation has its own Redis and scheduler, and a push replaces the whole table). Every entry point (`tick`, `restartCycle`, `acceptDrop`) takes the same token-checked Redis lock. Moderator menu items: run now, status, restart, accept big drop.
+2. `dashboard/src/app/page.tsx` (`'use client'`) reads `timeline` + `meta` **directly from Supabase** via the publishable key (`lib/supabase.ts`, paginated past PostgREST's 1000-row cap) on mount and holds the full record set in state. **All filtering is client-side.**
 
-**Merge policy:** Reddit returns current comment bodies (including later edits that add approval dates), so `merge` is **fresh-wins**: fetched records overwrite stored ones by `comment_id`; stored records not re-fetched are kept. `merge_by_author` then joins an author's posts about the same application (status updates, cross-thread reposts): a post joins the author's most recently touched application it doesn't contradict (type differs, or applied/approved dates > 7 days apart, or > 300 days between posts).
+**Devvit limits that shape `sync.ts`:** Devvit documents a 30 s limit per request; in playtests (Nov 2026) requests, scheduled or menu, were killed at ~90 s without an error and often before `finally` runs. So a run stops itself at `RUN_BUDGET_MS` (22 s; the patched client also stops fetching at the `deadline` option), writes in batches as it goes, and the lock has a 100 s TTL. The default comment sort reads ~90 top-level comments/s; sorts `old`/`new` are ~3× slower, trigger 429s and aren't date-ordered. Reddit's `more` stubs hold bare id36s while `Comment.id` is `t1_…` (`records.bareId`). Ids still missing after `READ_PASSES` passes are almost all deleted (50/50 sampled), hence the one-by-one lookup.
 
-**Deleted comments:** comments Reddit confirms as deleted/removed (`fetcher.is_gone`: body `[deleted]`/`[removed]` or author `[deleted]`; stored rows not re-fetched are checked via `/api/info`) are de-linked by `exporter.anonymize`, not dropped: `anon-` + HMAC(SUPABASE_SECRET_KEY, comment_id) id, no author/text/comment link (thread link kept for the thread filter), day-precision timestamps. Only positive confirmation de-links; a failed fetch never does. Applications with any live post stay linked to it.
+**`devvit/patches/@devvit+reddit+*.patch`** (applied by `postinstall`): Devvit's `getComments` drops the ids Reddit defers into nested `more` stubs (~⅓ per batch with the default sort) and stops at the first empty batch; the patch retries them next (max 3 tries each, keeping sort order) and keeps going. It also reads two extra options: `onMore` gets the live id queue, which `readPass` saves so a later run resumes via `Listing.setMore()` + `preventInitialFetch()`, and `deadline` stops fetching once passed. Still unfixed upstream as of @devvit 0.15.6; re-create the patch if `@devvit/reddit` is upgraded.
 
-**Dates:** every comment carries `last_seen_utc` (max of created and Reddit's `edited`). It's the parser's `as_of`: yearless dates resolve to the latest match on or before it, MM/DD vs DD/MM and mistyped years are settled by it, and `validate_dates` nulls events after it (+1 day for timezones). Start/graduation dates may be in the future (`past=False`).
+**Privacy model:** comment text and author account ids never leave Reddit. `PostRecord` (Redis) holds parsed fields + `author_id` + `body_hash`; `AppRecord` (Supabase) drops both and nulls the two verbatim free-text fields `type` and `biometrics_location` (`records.toApp`). Records from deleted/removed comments or deleted accounts (`records.isGone`, or `getCommentById` throwing "not found") are simply not rebuilt, so they vanish from Redis when the thread finishes and from Supabase at the next push (rows not re-stamped with the push's `updated_at` are deleted). Comments listed in the `excludedComments` setting are resolved but never kept; never put such ids in the repo. Redis copies expire after `REDIS_TTL_SECONDS` (14 days) if not refreshed. Keep `dashboard/src/app/privacy/page.tsx` and `devvit/readme.md` (read by Reddit's reviewers; "Fetch Domains") true when this changes.
+
+**Merge policy:** `records.mergeByAuthor` joins an author's posts about the same application (status updates, cross-thread reposts): a post joins the author's most recently touched application it doesn't contradict (type differs, or applied/approved dates > 7 days apart, or > 300 days between posts); the most recently touched post wins each field. Shrink checks: a thread whose read finds < 50% of last cycle's records keeps last cycle's (`THREAD_KEEP_RATIO`), and a push with no records or < 70% of the last push (or, the first time, of the table's current row count) is held (`TABLE_KEEP_RATIO`); "Accept big drop" sets `cycle.force` to skip both for the current cycle.
+
+**Dates:** each record's `last_seen_utc` is the parser's `as_of`: yearless dates resolve to the latest match on or before it, MM/DD vs DD/MM and mistyped years are settled by it, and `validateDates` nulls events after it (+1 day for timezones). Start/graduation dates may be in the future. Reddit gives apps only an `edited` boolean, so `records.lastSeenFor` uses: created time if unedited; the recorded time if the text's MD5 matches an earlier read (or the scraper-era `last_seen_seed` table, loaded once by `ensureSeed`; the tick waits while that table is missing, and the Redis copy is dropped after the first full cycle); now if the text changed; else created + `UNKNOWN_EDIT_WINDOW_DAYS` (180), so old yearless dates can't jump a year. Fingerprints are kept for every comment read, not just timeline ones.
+
+**Parser** (`devvit/src/server/parser.ts`): regex extraction of template fields from free-form text, ported line by line from the old Python parser; identical on all 5,888 stored comments and on ~1.3M fuzzed ASCII/CR-LF inputs. It's the most fragile part: every fix has shifted other comments, so the maintainer checks changes against a private corpus export (never committed; `*.corpus.json` is ignored), and contributors add cases to `parser.test.ts`. Python `str.strip()`/`re` semantics are kept deliberately (`trim`, `strip`, `matchStart`, `(?<![^\n])` for MULTILINE `^`, the `s` flag where Python's `.` would match `\r`); don't swap in JS `trim()`. Known, accepted differences from Python: `\b`/`\w`/`\d` and case-folding are ASCII-only in JS (only matters for non-ASCII letters or digits touching a date or keyword).
 
 **Wait-time statistics (dashboard):** only approved cases have a known wait, so every wait stat uses cases *approved* within a window ending at the scrape date (`recentApprovals`, default 60 days, `WAIT_WINDOWS` in `types.ts`). Don't add pending cases via survival/KM estimates: approval triggers reporting, so silence isn't censoring, and simulations showed those estimators biased. Quantiles use `quantileCI` (type-1, order-statistic 95% CI), hidden below `MIN_N = 20` or with < 5 cases beyond the quantile. `processingKind` splits premium-from-start / upgraded / standard.
 
 ### Storage / Supabase
 
-- Schema + RLS in `supabase/migrations/` (applied with `supabase link` then `supabase db push`). RLS = public read-only; writes need the secret key (bypasses RLS).
-- **Key model (2025+):** dashboard uses the *publishable* key (`sb_publishable_…`, browser-safe); scraper uses the *secret* key (`sb_secret_…`, env/CI only).
-- Stale-row handling: every upsert stamps `updated_at = run_start`; rows older than that after a run (merged away) are deleted.
-- Migrations are **not** applied by CI: run `supabase db push` before pushing code that writes a new column.
-- Env: scraper reads `scraper/.env` (`REDDIT_COOKIE`/`REDDIT_TOKEN`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`); dashboard reads `dashboard/.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). `.example` files document both.
-- `.github/workflows/update-data.yml` runs the scraper on a daily cron → Supabase (no commits). Secrets: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REDDIT_COOKIE`.
-- Don't commit real keys or ship a working publishable key in `.env.local.example`; the repo is public and self-hosters bring their own project.
+- Schema + RLS in `supabase/migrations/` (applied with `supabase link` then `supabase db push`). Since Oct 2026 Supabase grants API roles nothing on new tables, so migrations grant explicitly. RLS + grants = public read-only on `timeline` and `meta`; `last_seen_seed` is service_role-only and can be dropped once the app's status says "Seed no longer needed". Writes need the secret key (bypasses RLS).
+- **Key model (2025+):** dashboard uses the *publishable* key (`sb_publishable_…`, browser-safe); the Devvit app uses the *secret* key (`sb_secret_…`), stored as the secret app setting `supabaseSecretKey`, never in code, and sent in the `apikey` header only.
+- The Supabase host is `config.SUPABASE_URL` and must match `permissions.http.domains` in `devvit.json` (Reddit reviews fetch domains).
+- Migrations are **not** applied by CI: run `supabase db push` before the app version that needs them goes live.
+- Dashboard env: `dashboard/.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `.env.local.example` documents them).
+- `.github/workflows/ci.yml` tests and builds both apps on push/PR; it needs no secrets.
+- Don't commit real keys or ship a working publishable key in `.env.local.example`, and never commit exports of the data (they contain people's comments); the repo is public.
 
-### Scraper internals (`scraper/src/reddit_opt_scraper/`)
+### Reddit app internals (`devvit/src/`)
 
-- `config.py` — thread list (post ID, subreddit), `IGNORED_THREADS`, CSV field order, User-Agent, request delay (2 s)
-- `fetcher.py` — fetches the thread page (`limit=500`) then expands `more` stubs via `/api/morechildren` in batches of 100, re-queueing the ids Reddit defers into nested `more` stubs (~⅓ per batch), then looks up the rest via `/api/info` (most are deleted); top-level comments only; cookie auth → `www.reddit.com`, token auth → `oauth.reddit.com`; honours 429 `Retry-After` and `X-Ratelimit-*`. Also `find_new_megathreads` for `--check-threads`
-- `parser.py` — regex-based extraction of template fields from freeform comment text; the most fragile part. Check parser changes against the whole corpus, not just new cases: every fix here has shifted other comments
-- `exporter.py` — CSV load/save (re-validates loaded rows against current parser rules), `merge` (fresh-wins), `merge_by_author`
-- `supastore.py` — Supabase backend: paginated `load_existing`, batched upsert `save` + stale-row delete, `save_meta`
-- `main.py` — Click CLI; loads `.env`, picks Supabase vs CSV backend, wires fetch → merge → merge_by_author → save
+- `server/config.ts` — threads, Supabase URL, run budget, cycle interval, passes, Redis TTL, unknown-edit window
+- `server/parser.ts` — comment → `ParsedFields`; `validateDates`, `computeDerived`, `hasTemplateData`
+- `server/records.ts` — `buildRecord` (skips gone/bot comments), `lastSeenFor`, `mergeByAuthor`, `toApp`
+- `server/sync.ts` — Redis layout (`K`), `withLock`, `notHome`, `tick`, per-thread `stepThread` / `readPass` / `lookupLeftovers` / `finishThread`, `push` (shrink checks), `acceptDrop`, `restartCycle`, `status`
+- `server/supabase.ts` — PostgREST calls: `fetchSeed`, `countRows`, `pushRecords` (upsert stamped rows, delete older, set meta)
+- `server/server.ts` + `shared/api.ts` — routes for the scheduler task and menu items
+- Tests: `server/*.test.ts` (node:test, run by `npm test`)
 
 ### Dashboard internals (`dashboard/src/`)
 
@@ -78,10 +85,10 @@ supabase/  → schema migrations + CLI config
 
 ### Design tokens
 
-`globals.css` defines CSS custom properties (`--canvas`, `--ink`, `--body`, `--hairline`, etc.) for light and dark themes. Style is PostHog-inspired: warm cream canvas, olive ink, single yellow accent (`--primary`), IBM Plex Sans, hairline borders, no drop shadows. Use these CSS vars (e.g. `style={{ color: 'var(--ink)' }}`) rather than hard-coded hex values. Tailwind utility classes handle spacing/layout; color almost always goes through the CSS vars.
+`globals.css` defines CSS custom properties (`--canvas`, `--ink`, `--body`, `--hairline`, etc.) for light and dark themes. Style is PostHog-inspired: warm cream canvas, olive ink, single yellow accent (`--primary`), IBM Plex Sans, hairline borders, no drop shadows. Use these CSS vars (e.g. `style={{ color: 'var(--ink)' }}`) rather than hard-coded hex values. Tailwind utility classes handle spacing/layout; color almost always goes through the CSS vars. `components/legal-page.tsx` is the shell for `/privacy` and `/terms`.
 
 ### Adding a new Reddit thread
 
-1. Add an entry to `THREADS` in `scraper/src/reddit_opt_scraper/config.py`
+1. Add an entry to `THREADS` in `devvit/src/server/config.ts`
 2. Add a matching `ThreadOption` to `THREAD_OPTIONS` in `dashboard/src/lib/types.ts`
 3. If it should be on by default, add its `id` to `DEFAULT_THREADS` in the same file

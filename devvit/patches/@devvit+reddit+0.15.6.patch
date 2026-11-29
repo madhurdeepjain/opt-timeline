@@ -1,0 +1,53 @@
+diff --git a/node_modules/@devvit/reddit/models/Comment.js b/node_modules/@devvit/reddit/models/Comment.js
+index 18845b1..c335525 100644
+--- a/node_modules/@devvit/reddit/models/Comment.js
++++ b/node_modules/@devvit/reddit/models/Comment.js
+@@ -683,17 +683,38 @@ _a = Comment, _Comment_id = new WeakMap(), _Comment_authorId = new WeakMap(), _C
+                     if (!limit || limit > 100) {
+                         limit = 100;
+                     }
+-                    const moreIds = more.children.splice(0, limit);
+-                    const response = await linksAndCommentsClient.MoreChildren({
+-                        linkId: options.postId,
+-                        children: moreIds,
+-                        sort: options.sort,
+-                    }, __classPrivateFieldGet(this, _a, "a", _Comment_metadata_get));
+-                    if (!response.json?.data?.things?.length) {
+-                        return { children: [] };
++                    // opt-timeline patch: MoreChildren answers only part of each
++                    // batch and defers the rest into a nested `more` stub. Retry
++                    // those ids next (max 3 requests each) instead of dropping them,
++                    // so the listing keeps its sort order, and keep going past empty
++                    // batches, since Listing stops on an empty page.
++                    // opt-timeline patch: hand the live queue to the caller (via an
++                    // extra `onMore` option) so it can save the remaining ids and
++                    // resume in a later run with Listing.setMore().
++                    options.onMore?.(more);
++                    const tries = (more.tries ??= {});
++                    while (more.children.length) {
++                        // opt-timeline patch: a caller-supplied `deadline` (ms) stops
++                        // fetching; the queue stays in `more` for a later run.
++                        if (options.deadline && Date.now() > options.deadline) {
++                            return { children: [], more };
++                        }
++                        const moreIds = more.children.splice(0, limit);
++                        for (const id of moreIds) tries[id] = (tries[id] ?? 0) + 1;
++                        const response = await linksAndCommentsClient.MoreChildren({
++                            linkId: options.postId,
++                            children: moreIds,
++                            sort: options.sort,
++                        }, __classPrivateFieldGet(this, _a, "a", _Comment_metadata_get));
++                        const things = response.json?.data?.things ?? [];
++                        const { children, more: deferred } = __classPrivateFieldGet(_a, _a, "m", _Comment_buildCommentsTree).call(_a, things, more.parentId ?? options.postId, options);
++                        if (deferred) {
++                            more.children.unshift(...deferred.children.filter((id) => (tries[id] ?? 0) < 3));
++                        }
++                        if (children.length)
++                            return { children, more: more.children.length ? more : undefined };
+                     }
+-                    const { children } = __classPrivateFieldGet(_a, _a, "m", _Comment_buildCommentsTree).call(_a, response.json.data.things, options.postId, options);
+-                    return { children, more: more.children.length ? more : undefined };
++                    return { children: [] };
+                 }
+                 else {
+                     // parentId is only ever T3 for the MoreChildren case.

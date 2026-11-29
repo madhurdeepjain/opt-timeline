@@ -1,0 +1,35 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "files": {"includes": ["**", "!dist/"]},
+  "formatter": {
+    "bracketSpacing": false,
+    "enabled": true,
+    "indentStyle": "space"
+  },
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "asNeeded",
+      "jsxQuoteStyle": "single",
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
+  "linter": {
+    "domains": {"project": "all"},
+    "rules": {
+      "correctness": {
+        // Biome resolves @devvit/web's conditional exports without the
+        // server condition, which reports false positives.
+        "noUnresolvedImports": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "recommended": true
+      },
+      "style": {"noInferrableTypes": "off"},
+      "suspicious": {"noImplicitAnyLet": "off"}
+    }
+  },
+  "vcs": {"enabled": true, "clientKind": "git", "useIgnoreFile": true}
+}

@@ -1,0 +1,47 @@
+name: CI
+
+# Tests and builds both apps. Data is written by the Reddit app (devvit/), not
+# by CI, so this workflow needs no secrets.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  devvit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: devvit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: devvit/.nvmrc
+          cache: npm
+          cache-dependency-path: devvit/package-lock.json
+      - run: npm ci # also applies patches/ (postinstall)
+      - run: npm test # types, lint, unit tests, build
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

@@ -1,6 +1,5 @@
 export interface TimelineRecord {
   comment_id: string
-  author: string
   created_utc: string
   subreddit: string
   permalink: string
@@ -26,7 +25,6 @@ export interface TimelineRecord {
   service_center: string | null
   days_to_approval: number | null
   days_to_card: number | null
-  raw_text: string
 }
 
 export interface ThreadOption {

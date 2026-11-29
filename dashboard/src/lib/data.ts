@@ -14,7 +14,7 @@ import { toYearMonth, daysBetween, addDays } from './utils'
 export const MIN_N = 20
 /** A quantile also needs this many observations on each side (p90 → n ≥ 50). */
 const MIN_TAIL = 5
-/** compute_derived in the scraper already drops waits outside 0–730 days. */
+/** computeDerived in the Reddit app's parser already drops waits outside 0–730 days. */
 const MAX_WAIT_DAYS = 730
 
 function isWait(d: number | null): d is number {

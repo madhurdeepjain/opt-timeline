@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export default function Footer() {
   return (
     <footer
@@ -13,9 +15,11 @@ export default function Footer() {
             Community data from r/f1visa and r/USCIS megathreads. Not affiliated with USCIS.
           </p>
         </div>
-        <p className="text-xs" style={{ color: 'var(--ash)' }}>
-          For informational use only
-        </p>
+        <div className="flex items-center gap-4 text-xs" style={{ color: 'var(--ash)' }}>
+          <span>For informational use only</span>
+          <Link href="/privacy" className="underline">Privacy</Link>
+          <Link href="/terms" className="underline">Terms</Link>
+        </div>
       </div>
     </footer>
   )

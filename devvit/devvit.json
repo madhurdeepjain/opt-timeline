@@ -1,0 +1,82 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "opt-timeline",
+  "server": {},
+  "permissions": {
+    "reddit": {
+      "enable": true
+    },
+    "redis": true,
+    "http": {
+      "enable": true,
+      "domains": ["eynetgcapnwsmiapvzme.supabase.co"]
+    }
+  },
+  "settings": {
+    "global": {
+      "supabaseSecretKey": {
+        "type": "string",
+        "label": "Supabase secret key",
+        "helpText": "sb_secret_\u2026 key of the dashboard's Supabase project. Set with: npx devvit settings set supabaseSecretKey",
+        "isSecret": true
+      },
+      "homeSubreddit": {
+        "type": "string",
+        "label": "Home subreddit",
+        "helpText": "The one installation that reads and writes to the database (e.g. opt_timeline_dev). Other installations do nothing."
+      },
+      "excludedComments": {
+        "type": "string",
+        "label": "Excluded comments",
+        "helpText": "Links or ids of comments whose authors asked to be left out, separated by spaces or commas. They are never stored or sent."
+      }
+    }
+  },
+  "scheduler": {
+    "tasks": {
+      "sync": {
+        "endpoint": "/internal/scheduler/sync",
+        "cron": "* * * * *"
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "[OPT Timeline] Run sync now",
+        "description": "Advance the read / push cycle now instead of waiting for the next scheduled run.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/run-now"
+      },
+      {
+        "label": "[OPT Timeline] Sync status",
+        "description": "Show how far the current read of each megathread has got.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/status"
+      },
+      {
+        "label": "[OPT Timeline] Restart read",
+        "description": "Start reading every megathread again from scratch.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/restart"
+      },
+      {
+        "label": "[OPT Timeline] Accept big drop",
+        "description": "Skip the shrink checks for this read (use when far fewer records is real), and push now if the read is finished.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/accept-drop"
+      }
+    ]
+  },
+  "dev": {
+    "subreddit": "opt_timeline_dev"
+  },
+  "scripts": {
+    "dev": "npm run watch",
+    "build": "npm run build"
+  }
+}

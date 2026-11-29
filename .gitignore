@@ -1,16 +1,3 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.eggs/
-dist/
-build/
-.venv/
-.python-version
-
-# uv
-scraper/.venv/
-
 # Node / Next.js
 node_modules/
 .next/
@@ -35,6 +22,5 @@ Thumbs.db
 .env.local
 .env.*.local
 
-# Data (Supabase is the store; CSV mode writes here for local debugging)
-scraper/out/
-dashboard/data/
+# Exports of the data (they contain people's comments)
+*.corpus.json

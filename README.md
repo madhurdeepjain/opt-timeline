@@ -1,6 +1,6 @@
 # opt-timeline
 
-How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-moving number. Meanwhile, thousands of applicants post their actual dates in Reddit megathreads. This repo scrapes those posts, parses the free-form timelines, and turns them into a dashboard.
+How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-moving number. Meanwhile, thousands of applicants post their actual dates in Reddit megathreads. This repo reads those posts with a Reddit app, parses the free-form timelines, and turns them into a dashboard.
 
 **Live: [mdjain.com/opt-timeline](https://www.mdjain.com/opt-timeline)**
 
@@ -9,9 +9,12 @@ How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-movin
 ## How it works
 
 ```
-Reddit megathreads ──▶ scraper (Python) ──▶ Postgres ──▶ dashboard (Next.js)
-                        parse + merge        daily cron     filters + charts, all client-side
+Reddit megathreads ──▶ Reddit app (Devvit) ──▶ Postgres ──▶ dashboard (Next.js)
+                        read + parse + merge     Supabase     filters + charts, all client-side
+                        runs on Reddit, daily
 ```
+
+The app runs on [Reddit's Developer Platform](https://developers.reddit.com/) and only reads: it never posts, votes or messages. Comment text and authors stay inside Reddit; only the extracted dates and fields reach the database. See the [privacy policy](https://www.mdjain.com/opt-timeline/privacy).
 
 People post something like this in the threads:
 
@@ -25,11 +28,11 @@ People post something like this in the threads:
 • Date Card Received: MM/DD/YYYY
 ```
 
-Almost nobody follows the template exactly. [`parser.py`](scraper/src/reddit_opt_scraper/parser.py) is a pile of regexes that pulls out the fields anyway. It handles a dozen date formats, dates without a year ("May 31", "7/9"), DD/MM vs MM/DD, mistyped years, values that Reddit's editor pushes onto the next line, leftover `MM/DD/YYYY` placeholders and "N/A" / "pending" / "TBD". A date must be on or before the last time the author edited their comment, which settles most of the ambiguity.
+Almost nobody follows the template exactly. [`parser.ts`](devvit/src/server/parser.ts) is a pile of regexes that pulls out the fields anyway. It handles a dozen date formats, dates without a year ("May 31", "7/9"), DD/MM vs MM/DD, mistyped years, values that Reddit's editor pushes onto the next line, leftover `MM/DD/YYYY` placeholders and "N/A" / "pending" / "TBD". A date must be on or before the last time the author edited their comment, which settles most of the ambiguity. (Reddit only tells apps *whether* a comment was edited, so the app records when it first sees each version of a comment's text.)
 
 People also post the same application more than once (status updates, reposts in both threads). Each author's posts are merged into one record per application unless they contradict each other (different type, or dates more than a week apart).
 
-If someone deletes their comment or account, their row keeps its dates but loses everything that points back to them: username, link, text.
+If someone deletes their comment or account, every record built from it is deleted.
 
 ## How the numbers work
 
@@ -40,17 +43,18 @@ Medians come with a 95% confidence interval and the number of cases behind them.
 ## Layout
 
 ```
-scraper/     Python (uv). fetch → parse → merge each author's posts → save
-  parser.py    the interesting part: free-form comment → structured record
-  fetcher.py   pulls top-level comments from each thread
-  config.py    which threads to scrape
+devvit/      Reddit app (TypeScript): read → parse → merge each author's posts → push
+  src/server/parser.ts   the interesting part: free-form comment → structured record
+  src/server/sync.ts     resumable read of each thread, merge, push to Supabase
+  src/server/config.ts   which threads to read
+  patches/               a fix to Devvit's comment listing (see CLAUDE.md)
 dashboard/   Next.js single page. src/lib/data.ts holds all stats/chart math
 supabase/    table schema
 ```
 
 ## Contributing
 
-The parser is where help is most useful. If a comment was parsed wrong, or a real timeline didn't show up at all, open an issue with a link to the comment. Even better, a PR that adds the comment as a case in [`scraper/tests/test_parser.py`](scraper/tests/test_parser.py) along with the fix (`uv run python -m unittest discover -s tests` from `scraper/`).
+The parser is where help is most useful. If a comment was parsed wrong, or a real timeline didn't show up at all, open an issue with a link to the comment. Even better, a PR that adds the comment as a case in [`devvit/src/server/parser.test.ts`](devvit/src/server/parser.test.ts) along with the fix (`npm test` from `devvit/`).
 
 Know of a new megathread? Open an issue with the link.
 

@@ -1,0 +1,34 @@
+{
+  "private": true,
+  "name": "opt-timeline",
+  "version": "0.0.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "postinstall": "patch-package",
+    "build": "npm run build:server -- --metafile=dist/server.meta.json --minify",
+    "build:server": "esbuild --bundle --log-level=warning --sourcemap=linked --target=es2023 --format=cjs --outdir=dist/server --platform=node src/server/index.ts",
+    "clean": "rm -rf dist/",
+    "format": "npm run lint -- --fix",
+    "lint": "biome check --error-on-warnings",
+    "playtest": "devvit playtest",
+    "test": "npm run test:types && npm run lint && npm run test:unit && npm run build",
+    "test:types": "tsc --build",
+    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test 'src/**/*.test.ts'",
+    "publish": "npm run clean && npm run build && devvit publish",
+    "watch": "npm run build:server -- --watch=forever"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@devvit/web": "0.15.6",
+    "@types/node": "24.19.2",
+    "devvit": "0.15.6",
+    "esbuild": "0.28.2",
+    "patch-package": "8.0.0",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "description": "Reads the OPT / STEM OPT timeline megathreads on Reddit and syncs the extracted dates to the OPT Timeline dashboard."
+}

@@ -1,10 +1,10 @@
 # Self-hosting
 
-This covers running the full pipeline yourself: your own Postgres, your own scrape and your own dashboard. You need:
+This covers running the whole pipeline yourself: your own database, your own Reddit app and your own dashboard. You need:
 
 - a [Supabase](https://supabase.com) project (free tier is fine)
-- a logged-in Reddit browser session (the scraper borrows its cookie)
-- `uv`, Node 20+, and the `supabase` CLI
+- a Reddit account, registered at [developers.reddit.com](https://developers.reddit.com)
+- Node 24+ and the `supabase` CLI
 
 ## 1. Database
 
@@ -15,39 +15,51 @@ supabase link --project-ref <your-project-ref>
 supabase db push
 ```
 
-This creates two tables. `timeline` holds one row per parsed comment. `meta` holds the last scrape time. Row-level security makes both of them public-read and write-only through the secret key.
+This creates two public tables. `timeline` holds one row per application. `meta` holds when the data was last read. Row-level security and explicit grants make both public-read and writable only with the secret key. (A fresh project also gets an empty, private `last_seen_seed` table; it only mattered for the original deployment, which migrated from an earlier scraper, and you can drop it once the app's status says "Seed no longer needed".)
 
 In **Project Settings → API Keys**, copy two keys:
 
 | key | prefix | used by | exposure |
 |---|---|---|---|
 | publishable | `sb_publishable_…` | dashboard | ships in the browser bundle; read-only via RLS |
-| secret | `sb_secret_…` | scraper | server/CI only; bypasses RLS |
+| secret | `sb_secret_…` | Reddit app | stored as a secret app setting on Reddit; bypasses RLS, so create a separate secret key just for the app (revocable on its own) and keep the project dedicated to this |
 
-## 2. Scraper
+## 2. Reddit app
 
-Reddit returns 403 to unauthenticated `.json` requests, so the scraper sends a real session cookie. To get one, log in to reddit.com, open DevTools → Network, click any `www.reddit.com` request and copy the entire `Cookie:` request header. A bearer token from an `oauth.reddit.com` request also works (`REDDIT_TOKEN`). Cookies expire, so expect to refresh this now and then.
+The app in `devvit/` runs on Reddit's Developer Platform. It reads the megathreads listed in `devvit/src/server/config.ts`, extracts the timelines, merges each author's posts into one record per application, and replaces the contents of the `timeline` table. Comment text and authors stay on Reddit. `devvit/readme.md` describes it for Reddit's reviewers and moderators.
 
-```bash
-cd scraper
-cp .env.example .env    # REDDIT_COOKIE, SUPABASE_URL, SUPABASE_SECRET_KEY
-uv sync
-uv run scrape           # prints a +new / ~updated / -stale summary, asks before writing
-```
+1. Make it yours:
+   - `name` in `devvit/devvit.json` must be unique on Reddit.
+   - Delete `dev.subreddit` from `devvit/devvit.json` (it names the maintainer's test subreddit); the first playtest then creates a private one for you and writes its name there.
+   - Set `SUPABASE_URL` in `devvit/src/server/config.ts`, and put the same host under `permissions.http.domains` in `devvit/devvit.json` and in the "Fetch Domains" section of `devvit/readme.md`. Reddit reviews fetch domains (Supabase is on its list of allowed database hosts), and a fetch app needs a privacy policy and terms: adapt `dashboard/src/app/privacy` and `terms` (and `dashboard/src/components/legal-page.tsx`), host them, and enter their links in the app's details on developers.reddit.com.
+2. Apply the database migration first (step 1). Until the `last_seen_seed` table exists the app waits and reads nothing.
+3. Install, log in, and start a playtest:
 
-Flags:
+   ```bash
+   cd devvit
+   npm install          # also applies patches/ to @devvit/reddit
+   npx devvit login
+   npm run playtest     # if the CLI says the app doesn't exist yet, run `npx devvit upload` once first
+   ```
 
-- `--csv` writes to `dashboard/data/timeline.csv` instead of Supabase. Useful for iterating on the parser.
-- `--no-merge` ignores existing records and treats this run as the full set.
-- `-v` prints every matched record.
-- `-y` skips the confirmation prompt. Non-interactive runs such as CI skip it automatically.
-- `--check-threads` only lists OPT timeline megathreads that aren't in `THREADS` yet.
+4. Set the app's settings (they need the app uploaded and installed once):
 
-A full fetch takes about 20 minutes, most of it waiting on Reddit's rate limit (roughly 100 requests per 10 minutes).
+   ```bash
+   npx devvit settings set homeSubreddit       # your test (or home) subreddit's name
+   npx devvit settings set supabaseSecretKey   # the sb_secret_… key; stored as a secret
+   ```
 
-Merge policy: freshly fetched comments overwrite stored ones, so edits (for example an approval date added later) are picked up. Comments that no longer come back from Reddit are kept. Then each author's posts are merged into one record per application (see `merge_by_author` in `exporter.py`), and rows merged away are deleted from Supabase. When Reddit confirms a comment was deleted or removed (or its account deleted), its row is de-linked (see `anonymize` in `exporter.py`): the username, comment link, text and free-text fields are dropped, timestamps are cut to the day, and it gets an id Reddit can't be traced from. The timeline dates stay, so the statistics don't lose the case.
+   Only the installation on `homeSubreddit` syncs. Every installation has its own storage and scheduler and a push replaces the whole table, so any other installation does nothing.
+5. The scheduler runs every minute. Each run reads for about 20 seconds (Devvit documents a 30-second limit per request) and saves its progress, so a full read of every thread takes 15–20 minutes. When it finishes, the data is pushed to Supabase; a new read starts 20 hours after the last one began. Moderators of the home subreddit get menu items: sync status, run now, restart the read, and accept a big drop (the app won't replace a thread's or the table's records with far fewer than last time unless told to).
+6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default; reviews take a few business days, longer for fetch apps).
 
-Parser tests: `uv run python -m unittest discover -s tests`. The daily job runs them before scraping.
+People who want to be left out without deleting their comment can be added to the `excludedComments` setting (links or ids, separated by spaces or commas). Keep that list out of the repository: it would point at them.
+
+Tests: `npm test` (types, lint, unit tests, build).
+
+### Why the patch
+
+`devvit/patches/@devvit+reddit+*.patch` fixes Devvit's comment listing, which otherwise drops every comment Reddit defers into a nested "load more" stub and stops at the first empty batch (on a 10,000-comment thread it returns about two thirds). It also hands the app the list of top-level comment ids, so a read that runs out of time can resume. If you upgrade `@devvit/reddit`, recreate the patch (`npx patch-package @devvit/reddit`) after re-applying the change by hand.
 
 ## 3. Dashboard
 
@@ -58,28 +70,14 @@ npm install
 npm run dev                        # http://localhost:3000/opt-timeline
 ```
 
-The page is a single client component. It downloads the whole `timeline` table (paged past PostgREST's 1000-row limit) and filters in the browser. `basePath` is set to `/opt-timeline` in `next.config.mjs`. Change or remove it if you host at a different path, and update the URLs in `src/app/layout.tsx` to match.
-
-## 4. Daily cron
-
-`.github/workflows/update-data.yml` runs the tests and the scraper every day at 06:00 UTC and writes to Supabase. It never commits anything. It then looks for new OPT timeline megathreads and opens (or updates) a GitHub issue listing any it finds; add the relevant ones as below, and the rest to `IGNORED_THREADS` in `config.py`. Add these repository secrets:
-
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY`
-- `REDDIT_COOKIE`
+The page is a single client component. It downloads the whole `timeline` table (paged past PostgREST's 1000-row limit) and filters in the browser. `basePath` is set to `/opt-timeline` in `next.config.mjs`. Change or remove it if you host at a different path, and update the URLs in `src/app/layout.tsx` and the privacy policy to match.
 
 ## Adding a thread
 
-1. Add it to `THREADS` in `scraper/src/reddit_opt_scraper/config.py` (post ID and subreddit).
+1. Add it to `THREADS` in `devvit/src/server/config.ts` (post ID and subreddit).
 2. Add a matching entry to `THREAD_OPTIONS` in `dashboard/src/lib/types.ts`.
 3. If it should be selected by default, add its `id` to `DEFAULT_THREADS` in the same file.
 
 ## Deploying changes
 
-The workflow doesn't touch the database schema. When a change adds a migration under `supabase/migrations/`, apply it before pushing, or the next scrape fails writing the new column:
-
-```bash
-supabase db push
-```
-
-Then push. The dashboard redeploys from the repo, and the next daily run (or a manual run from the Actions tab) uses the new scraper.
+CI (`.github/workflows/ci.yml`) only tests and builds; it never touches data or the schema. When a change adds a migration under `supabase/migrations/`, apply it (`supabase db push`) before the app version that needs it goes live. App changes go live with `npm run publish` from `devvit/` (or immediately in a playtest); the dashboard redeploys from the repo.
