@@ -1,6 +1,13 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "opt-timeline",
+  "post": {
+    "entrypoints": {
+      "default": {
+        "entry": "dashboard.html"
+      }
+    }
+  },
   "server": {},
   "permissions": {
     "reddit": {
@@ -55,6 +62,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/status"
+      },
+      {
+        "label": "[OPT Timeline] Create dashboard post",
+        "description": "Add a post to this subreddit that shows current OPT / STEM OPT wait times.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/create-post"
       },
       {
         "label": "[OPT Timeline] Restart read",

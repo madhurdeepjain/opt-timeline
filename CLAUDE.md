@@ -27,7 +27,7 @@ npm run lint   # eslint flat config (eslint.config.mjs)
 ## Architecture
 
 ```
-devvit/    → Reddit app (Devvit Web, server only): reads the megathreads, parses, merges, pushes to Supabase
+devvit/    → Reddit app (Devvit Web): reads the megathreads, parses, merges, pushes to Supabase; plus an in-Reddit dashboard post
 dashboard/ → Next.js 16 App Router, single-page client component + /privacy and /terms
 supabase/  → schema migrations + CLI config
 ```
@@ -37,7 +37,8 @@ Reddit closed its public Data API to new requests (Nov 2025) and since ~Oct 2026
 ### Data pipeline
 
 1. The app's scheduled task (`devvit.json` `scheduler.tasks.sync`, every minute) calls `sync.tick()`, which advances a resumable state machine kept in Redis: **read** each thread in `config.THREADS` with `reddit.getComments` (top-level only), **lookup** the ids that never came back one by one, **finishing** (this cycle's records replace the last cycle's; idempotent, so a killed run resumes it), **done**, and once every thread is done, **push**: merge each author's posts and replace the Supabase `timeline` table (+ `meta.scraped_at` = when the read finished). A new cycle starts `CYCLE_INTERVAL_MS` (20 h) after the last began. Only the installation on the `homeSubreddit` setting runs (each installation has its own Redis and scheduler, and a push replaces the whole table). Every entry point (`tick`, `restartCycle`, `acceptDrop`) takes the same token-checked Redis lock. Moderator menu items: run now, status, restart, accept big drop.
-2. `dashboard/src/app/page.tsx` (`'use client'`) reads `timeline` + `meta` **directly from Supabase** via the publishable key (`lib/supabase.ts`, paginated past PostgREST's 1000-row cap) on mount and holds the full record set in state. **All filtering is client-side.**
+2. **In-Reddit dashboard post** (`devvit.json` `post.entrypoints.default` → `public/dashboard.html` + `src/client/dashboard.ts`, created only by the moderator menu item "Create dashboard post"): the page calls `GET /api/stats` (`server/stats.ts`), which returns aggregate numbers only: recent waits per type × processing kind (`server/summary.ts`), cached 30 min in Redis and cleared on push. On the home installation they come from the app's own records; elsewhere from the public Supabase table (`supabase.fetchApproved`). Medians and "where are you" use the dashboard's own `dashboard/src/lib/wait-stats.ts` (re-exported by `devvit/src/shared/wait-stats.ts`; `tsconfig.base.json` `rootDir` is `..` for this), so the post and the website compute identically. A filing date typed in the post never leaves the browser.
+3. `dashboard/src/app/page.tsx` (`'use client'`) reads `timeline` + `meta` **directly from Supabase** via the publishable key (`lib/supabase.ts`, paginated past PostgREST's 1000-row cap) on mount and holds the full record set in state. **All filtering is client-side.**
 
 **Devvit limits that shape `sync.ts`:** Devvit documents a 30 s limit per request; in playtests (Nov 2026) requests, scheduled or menu, were killed at ~90 s without an error and often before `finally` runs. So a run stops itself at `RUN_BUDGET_MS` (22 s; the patched client also stops fetching at the `deadline` option), writes in batches as it goes, and the lock has a 100 s TTL. The default comment sort reads ~90 top-level comments/s; sorts `old`/`new` are ~3× slower, trigger 429s and aren't date-ordered. Reddit's `more` stubs hold bare id36s while `Comment.id` is `t1_…` (`records.bareId`). Ids still missing after `READ_PASSES` passes are almost all deleted (50/50 sampled), hence the one-by-one lookup.
 
@@ -70,13 +71,17 @@ Reddit closed its public Data API to new requests (Nov 2025) and since ~Oct 2026
 - `server/records.ts` — `buildRecord` (skips gone/bot comments), `lastSeenFor`, `mergeByAuthor`, `toApp`
 - `server/sync.ts` — Redis layout (`K`), `withLock`, `notHome`, `tick`, per-thread `stepThread` / `readPass` / `lookupLeftovers` / `finishThread`, `push` (shrink checks), `acceptDrop`, `restartCycle`, `status`
 - `server/supabase.ts` — PostgREST calls: `fetchSeed`, `countRows`, `pushRecords` (upsert stamped rows, delete older, set meta)
-- `server/server.ts` + `shared/api.ts` — routes for the scheduler task and menu items
+- `server/stats.ts` + `server/summary.ts` — the post's `/api/stats` data
+- `client/dashboard.ts` + `public/dashboard.{html,css}` — the post's page (built to `public/dashboard.js`, git-ignored)
+- `shared/wait-stats.ts` — re-exports `dashboard/src/lib/wait-stats.ts`
+- `server/server.ts` + `shared/api.ts` — routes for the scheduler task, menu items and `/api/stats`
 - Tests: `server/*.test.ts` (node:test, run by `npm test`)
 
 ### Dashboard internals (`dashboard/src/`)
 
 - `lib/types.ts` — `TimelineRecord`, `FilterState`, `THREAD_OPTIONS`, `DEFAULT_FILTERS`
-- `lib/data.ts` — pure functions: wait-time primitives (`recentApprovals`, `quantileCI`, `processingKind`), `applyFilters`, `computeStats`, `buildHistogramData`, `buildWaitCurve`, `buildWaitTrend`, `buildFunnelData`, `buildMilestoneData`, `buildCountryData`, `buildMonthlyTrendData`
+- `lib/wait-stats.ts` — wait-time primitives (`recentApprovals`, `quantileCI`, `processingKind`, `MIN_N`), import-free because the Reddit app's post uses them too; `data.ts` re-exports them
+- `lib/data.ts` — pure functions: `applyFilters`, `computeStats`, `buildHistogramData`, `buildWaitCurve`, `buildWaitTrend`, `buildFunnelData`, `buildMilestoneData`, `buildCountryData`, `buildMonthlyTrendData`
 - `lib/utils.ts` — small helpers (`median`, `daysBetween`, `toYearMonth`, `formatDate`)
 - `app/page.tsx` — owns all filter state; computes facet counts (via `useMemo`) for each dimension against records filtered by all *other* active dimensions, then passes everything down to presentational components
 - `components/filters.tsx` — receives all facet counts as props; emits `onChange`

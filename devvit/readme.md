@@ -8,6 +8,7 @@ International students post their OPT / STEM OPT work-permit timelines (date fil
 - **Reads other subreddits.** It is installed on one small subreddit run by the maintainer and, from there, reads the public top-level comments of a fixed list of megathreads on r/f1visa and r/USCIS (listed in `src/server/config.ts`). It reads nothing else: no replies, profiles or post histories.
 - **Keeps text and authors on Reddit.** Comment text is parsed inside the app and never stored or sent anywhere. Author account ids are used only inside the app, to merge a person's follow-up posts ("approved today!") into one record, and are never sent anywhere.
 - **Sends only extracted fields** to the dashboard's database (see Fetch Domains).
+- **Can add a dashboard post.** A moderator can add a post that shows current wait times (medians and case counts only) inside Reddit, with a "where are you" comparison. A filing date typed into it stays in the visitor's browser.
 - **Honours deletions.** It re-reads every thread about once a day; records from comments that were deleted or removed, or whose author deleted their account, are deleted from its storage and from the database at that refresh. Its own copies expire after 14 days if they stop being refreshed.
 
 Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https://www.mdjain.com/opt-timeline/terms>
@@ -16,7 +17,7 @@ Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https:/
 
 The app requests the following domain:
 
-- `eynetgcapnwsmiapvzme.supabase.co`: the Supabase (Postgres) database behind the public dashboard. The app sends it, for each application, the extracted fields: application type (OPT or STEM), premium processing and its date, service center, country of citizenship and whether it is on the U.S. travel-restriction list, and the reported dates (filed, employment start, graduation, RFE, biometrics, NOID, A-number, approved, card produced / shipped / received), plus the comment id, its link and when it was posted and last changed. It deletes rows whose source comment or account was deleted. It sends no comment text, usernames or account ids. Once, on its first run, it also reads a private table of edit times recorded by the project's earlier scraper (Reddit gives apps no edit timestamps); that table is deleted after the first full read.
+- `eynetgcapnwsmiapvzme.supabase.co`: the Supabase (Postgres) database behind the public dashboard. The app sends it, for each application, the extracted fields: application type (OPT or STEM), premium processing and its date, service center, country of citizenship and whether it is on the U.S. travel-restriction list, and the reported dates (filed, employment start, graduation, RFE, biometrics, NOID, A-number, approved, card produced / shipped / received), plus the comment id, its link and when it was posted and last changed. It deletes rows whose source comment or account was deleted. The dashboard post also reads approved cases' wait times from this database when it is shown on a subreddit other than the home one. It sends no comment text, usernames or account ids. Once, on its first run, it also reads a private table of edit times recorded by the project's earlier scraper (Reddit gives apps no edit timestamps); that table is deleted after the first full read.
 
 Why this is needed: the dashboard is an existing public website that students use outside Reddit and is built on this database, and the Developer Platform has no way for an outside website to read an app's data.
 
@@ -36,6 +37,7 @@ Moderators of the home subreddit see these items in the subreddit's menu:
 - **[OPT Timeline] Sync status**: how far the current read of each thread has got, and when the database was last updated.
 - **[OPT Timeline] Run sync now**: do a run immediately instead of waiting for the next scheduled one.
 - **[OPT Timeline] Restart read**: start reading every thread again from scratch.
+- **[OPT Timeline] Create dashboard post**: add a post to the subreddit showing current wait times. Posts are only ever created by a moderator using this item, never automatically.
 - **[OPT Timeline] Accept big drop**: the app refuses to replace a thread's records (or the whole table) with far fewer than last time, in case a read went wrong. If the drop is real, this skips those checks for the current read and updates the database.
 
 ## For developers

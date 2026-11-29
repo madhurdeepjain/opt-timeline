@@ -1,0 +1,149 @@
+/* Same palette as the website (dashboard/src/app/globals.css). */
+:root {
+  --canvas: #eeefe9;
+  --card: #ffffff;
+  --ink: #23251d;
+  --body: #4d4f46;
+  --mute: #6c6e63;
+  --hairline: #bfc1b7;
+  --primary: #f7a501;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #1a1b15;
+    --card: #23251d;
+    --ink: #f0f0eb;
+    --body: #c8c9c2;
+    --mute: #888981;
+    --hairline: #3a3c34;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--body);
+  font:
+    14px / 1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+}
+h1 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--ink);
+}
+h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.sub {
+  margin: 4px 0 12px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.tabs button[aria-selected="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #23251d;
+  font-weight: 600;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+th {
+  font-size: 12px;
+  color: var(--mute);
+  font-weight: 500;
+}
+tr:last-child td {
+  border-bottom: none;
+}
+td.median {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ci {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--mute);
+}
+.you {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--mute);
+}
+input,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.position {
+  margin: 10px 0 0;
+  color: var(--ink);
+}
+footer {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+footer p {
+  margin: 0;
+}

@@ -51,6 +51,8 @@ const K = {
   pushed: 'pushed',
   /** "<ISO time> <message>" of the last failed run; cleared by a successful one */
   lastError: 'last-error',
+  /** when the last complete read finished (survives the next cycle's start) */
+  lastReadAt: 'last-read-at',
   /** hash: bare id → "md5|lastSeenISO|seed", the scraper-era edit times (see fetchSeed) */
   seed: 'seed',
   seeded: 'seeded',
@@ -124,7 +126,7 @@ async function withLock(fn: () => Promise<string>): Promise<string> {
  * own Redis and scheduler, and a push replaces the whole table. The
  * `homeSubreddit` setting names the one that does.
  */
-async function notHome(): Promise<string | undefined> {
+export async function notHome(): Promise<string | undefined> {
   const home = (await settings.get<string>('homeSubreddit'))
     ?.replace(/^r\//i, '')
     .toLowerCase()
@@ -466,6 +468,11 @@ async function dropSeedAfterFullCycle(): Promise<void> {
   }
 }
 
+/** When the last complete read finished, if there has been one. */
+export async function lastReadAt(): Promise<string | undefined> {
+  return redis.get(K.lastReadAt)
+}
+
 /** All threads' records, merged per author. */
 export async function mergedRecords(): Promise<AppRecord[]> {
   const posts: PostRecord[] = []
@@ -492,6 +499,7 @@ async function push(cycle: Record<string, string>): Promise<void> {
   }
   await pushRecords(records, new Date(cycle.readAt ?? Date.now()))
   await redis.set(K.pushed, String(records.length))
+  await redis.del('stats-cache') // the post shows the new numbers right away
   await redis.hSet(K.cycle, {
     pushedAt: new Date().toISOString(),
     pushed: String(records.length),
@@ -560,7 +568,9 @@ async function advance(): Promise<string> {
   if (!cycle.readAt) {
     for (const {postId, subreddit} of THREADS)
       if (!(await stepThread(postId, subreddit, deadline, now))) return status()
-    await redis.hSet(K.cycle, {readAt: new Date().toISOString()})
+    const readAt = new Date().toISOString()
+    await redis.hSet(K.cycle, {readAt})
+    await redis.set(K.lastReadAt, readAt)
     await dropSeedAfterFullCycle()
     cycle = await redis.hGetAll(K.cycle)
   }

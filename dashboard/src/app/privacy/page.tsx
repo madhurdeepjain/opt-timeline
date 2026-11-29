@@ -30,6 +30,10 @@ export default function PrivacyPage() {
         <li>
           <strong>This dashboard</strong>, which shows statistics built from what the app reads.
         </li>
+        <li>
+          <strong>A post inside Reddit</strong> that the app can add to a subreddit, showing the same statistics
+          without leaving Reddit.
+        </li>
       </List>
       <p>This policy explains what data the tracker collects, how it is used, and how to have it removed.</p>
 
@@ -110,7 +114,15 @@ export default function PrivacyPage() {
         </li>
       </List>
 
-      <H2>5. How data is used and shared</H2>
+      <H2>5. The post inside Reddit</H2>
+      <p>
+        The post shows only aggregate numbers (median waits and case counts), never comments, links or usernames.
+        On the maintainer&rsquo;s subreddit it computes them from the app&rsquo;s own storage; anywhere else it reads
+        them from the public Supabase table described above. If you enter your filing date to compare it with
+        recent approvals, that date stays on your device: it is never sent to the app or stored.
+      </p>
+
+      <H2>6. How data is used and shared</H2>
       <p>
         The data is used only to produce aggregate processing-time statistics for people applying for OPT and STEM
         OPT, and to link each data point back to the original comment on Reddit.
@@ -122,7 +134,7 @@ export default function PrivacyPage() {
         Vercel (website hosting and analytics).
       </p>
 
-      <H2>6. Your choices</H2>
+      <H2>7. Your choices</H2>
       <List>
         <li>
           <strong>Delete your comment</strong> on Reddit, and your data is removed as described in section 3.
@@ -133,13 +145,13 @@ export default function PrivacyPage() {
         </li>
       </List>
 
-      <H2>7. Changes</H2>
+      <H2>8. Changes</H2>
       <p>
         Changes to this policy are published on this page with a new effective date. The full history is in the
         project&rsquo;s <A href={REPO_URL}>public repository</A>.
       </p>
 
-      <H2>8. Contact</H2>
+      <H2>9. Contact</H2>
       <p>
         <Contact />. See also the <A href="/terms">Terms of Service</A>.
       </p>

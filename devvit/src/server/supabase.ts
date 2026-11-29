@@ -75,6 +75,42 @@ export async function fetchSeed(): Promise<Map<string, Known> | null> {
   }
 }
 
+/** The fields the in-Reddit post's statistics need. */
+export type StatsRow = Pick<
+  AppRecord,
+  | 'normalized_type'
+  | 'premium_processing'
+  | 'pp_upgraded'
+  | 'date_approved'
+  | 'days_to_approval'
+>
+
+/** Approved cases (the only ones with a wait time) and when the data was read. */
+export async function fetchApproved(): Promise<{
+  rows: StatsRow[]
+  scrapedAt: string | null
+}> {
+  const rows: StatsRow[] = []
+  const cols =
+    'normalized_type,premium_processing,pp_upgraded,date_approved,days_to_approval'
+  for (let from = 0; ; from += PAGE) {
+    const rsp = await request(
+      'GET',
+      `timeline?select=${cols}&days_to_approval=not.is.null&order=comment_id`,
+      {
+        range: `${from}-${from + PAGE - 1}`,
+      },
+    )
+    const page = (await rsp.json()) as StatsRow[]
+    rows.push(...page)
+    if (page.length < PAGE) break
+  }
+  const meta = (await (
+    await request('GET', 'meta?select=scraped_at&id=eq.1')
+  ).json()) as {scraped_at: string | null}[]
+  return {rows, scrapedAt: meta[0]?.scraped_at ?? null}
+}
+
 /** Rows currently in the timeline table (the first push's shrink-check baseline). */
 export async function countRows(): Promise<number> {
   const rsp = await request('GET', 'timeline?select=comment_id&limit=1', {

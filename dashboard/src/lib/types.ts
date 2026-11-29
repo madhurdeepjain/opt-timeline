@@ -80,13 +80,8 @@ export const DEFAULT_FILTERS: FilterState = {
   appliedDateTo: null,
 }
 
-export interface QuantileEstimate {
-  value: number
-  /** 95% confidence interval bounds */
-  lo: number
-  hi: number
-  n: number
-}
+import type { QuantileEstimate } from './wait-stats'
+export type { QuantileEstimate }
 
 export interface WaitCurvePoint {
   day: number

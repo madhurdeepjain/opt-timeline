@@ -1,5 +1,7 @@
 // TypeScript config for isomorphic code.
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": {"lib": ["WebWorker", "ES2023"]}
+  "compilerOptions": {"lib": ["WebWorker", "ES2023"]},
+  // Wait-time statistics shared with the dashboard, so both compute them the same way.
+  "include": ["**/*", "../../../dashboard/src/lib/wait-stats.ts"]
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OPT Timeline</title>
+    <link rel="stylesheet" href="dashboard.css" />
+    <script type="module" src="dashboard.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <h1>How long is OPT / STEM OPT taking right now?</h1>
+      <p class="sub" id="sub">Loading…</p>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-type="OPT" aria-selected="true">Initial OPT</button>
+        <button type="button" role="tab" data-type="STEM" aria-selected="false">STEM OPT</button>
+      </div>
+      <table id="waits" aria-label="Median days from filing to approval">
+        <thead>
+          <tr><th>Processing</th><th>Median wait</th><th>Cases</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <section class="you">
+        <h2>Where are you?</h2>
+        <div class="row">
+          <label>Filed on <input type="date" id="filed" /></label>
+          <label
+            >Processing
+            <select id="kind">
+              <option value="standard">Standard</option>
+              <option value="premium">Premium from the start</option>
+              <option value="upgraded">Upgraded to premium</option>
+            </select>
+          </label>
+        </div>
+        <p id="position" class="position"></p>
+      </section>
+      <footer>
+        <p>Self-reported in r/f1visa and r/USCIS megathreads. Not official USCIS data, not legal advice.</p>
+        <button type="button" id="full">Full dashboard</button>
+      </footer>
+    </main>
+  </body>
+</html>

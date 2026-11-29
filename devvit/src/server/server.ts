@@ -1,13 +1,20 @@
 import type {IncomingMessage, ServerResponse} from 'node:http'
+import {context, reddit} from '@devvit/web/server'
 import type {
   PartialJsonValue,
   TriggerResponse,
   UiResponse,
 } from '@devvit/web/shared'
-import {Endpoint, EndpointMethod, type ErrorRsp} from '../shared/api.ts'
+import {
+  Endpoint,
+  EndpointMethod,
+  type ErrorRsp,
+  type StatsRsp,
+} from '../shared/api.ts'
+import {getStats} from './stats.ts'
 import {acceptDrop, restartCycle, status, tick} from './sync.ts'
 
-type AnyRsp = UiResponse | TriggerResponse | ErrorRsp
+type AnyRsp = UiResponse | TriggerResponse | ErrorRsp | StatsRsp
 
 export async function onReq(
   reqMsg: IncomingMessage,
@@ -50,6 +57,12 @@ async function route(
       case Endpoint.OnMenuAcceptDrop:
         rsp = toast(await acceptDrop())
         break
+      case Endpoint.OnMenuCreatePost:
+        rsp = await createPost()
+        break
+      case Endpoint.GetStats:
+        rsp = await getStats()
+        break
       default:
         endpoint satisfies never
         rsp = {error: 'not found', status: 404}
@@ -58,6 +71,21 @@ async function route(
   }
 
   writeJson<PartialJsonValue>('status' in rsp ? rsp.status : 200, rsp, rspMsg)
+}
+
+/** A moderator adds the dashboard post to their subreddit (never automatic). */
+async function createPost(): Promise<UiResponse> {
+  const post = await reddit.submitCustomPost({
+    title: 'How long is OPT / STEM OPT taking right now?',
+    entry: 'default',
+  })
+  return {
+    showToast: {
+      text: `Dashboard post created in r/${context.subredditName}.`,
+      appearance: 'success',
+    },
+    navigateTo: post.url,
+  }
 }
 
 function toast(text: string): UiResponse {

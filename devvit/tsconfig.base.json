@@ -9,7 +9,8 @@
     "isolatedModules": true,
     "noUncheckedIndexedAccess": true,
     "erasableSyntaxOnly": true,
-    "rootDir": ".",
+    // ".." so code shared with the dashboard (../dashboard/src/lib/wait-stats.ts) is in.
+    "rootDir": "..",
     "outDir": "./dist/web/",
     "skipLibCheck": true,
     "lib": ["ES2023", "ESNext.Disposable"]
