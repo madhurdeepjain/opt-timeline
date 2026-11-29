@@ -49,6 +49,8 @@ const K = {
   cycle: 'cycle',
   /** row count of the last successful push (the shrink check's baseline) */
   pushed: 'pushed',
+  /** "<ISO time> <message>" of the last failed run; cleared by a successful one */
+  lastError: 'last-error',
   /** hash: bare id → "md5|lastSeenISO|seed", the scraper-era edit times (see fetchSeed) */
   seed: 'seed',
   seeded: 'seeded',
@@ -526,30 +528,44 @@ export function tick(): Promise<string> {
   return withLock(async () => {
     const off = await notHome()
     if (off) return off
-    const now = new Date()
-    const deadline = now.getTime() + RUN_BUDGET_MS
-    if (!(await ensureSeed()))
-      return 'Waiting for the database migration: the last_seen_seed table is missing. Run `supabase db push`.'
-    let cycle = await redis.hGetAll(K.cycle)
-    const due =
-      !cycle.startedAt ||
-      (cycle.pushedAt &&
-        now.getTime() - Date.parse(cycle.startedAt) >= CYCLE_INTERVAL_MS)
-    if (due) {
-      await startCycle(now)
-      cycle = await redis.hGetAll(K.cycle)
+    try {
+      const result = await advance()
+      await redis.del(K.lastError)
+      return result
+    } catch (err) {
+      // Keep it for the status menu item, then fail the run as usual.
+      await redis.set(
+        K.lastError,
+        `${new Date().toISOString()} ${errText(err).slice(0, 300)}`,
+      )
+      throw err
     }
-    if (!cycle.readAt) {
-      for (const {postId, subreddit} of THREADS)
-        if (!(await stepThread(postId, subreddit, deadline, now)))
-          return status()
-      await redis.hSet(K.cycle, {readAt: new Date().toISOString()})
-      await dropSeedAfterFullCycle()
-      cycle = await redis.hGetAll(K.cycle)
-    }
-    if (!cycle.pushedAt) await push(cycle)
-    return status()
   })
+}
+
+async function advance(): Promise<string> {
+  const now = new Date()
+  const deadline = now.getTime() + RUN_BUDGET_MS
+  if (!(await ensureSeed()))
+    return 'Waiting for the database migration: the last_seen_seed table is missing. Run `supabase db push`.'
+  let cycle = await redis.hGetAll(K.cycle)
+  const due =
+    !cycle.startedAt ||
+    (cycle.pushedAt &&
+      now.getTime() - Date.parse(cycle.startedAt) >= CYCLE_INTERVAL_MS)
+  if (due) {
+    await startCycle(now)
+    cycle = await redis.hGetAll(K.cycle)
+  }
+  if (!cycle.readAt) {
+    for (const {postId, subreddit} of THREADS)
+      if (!(await stepThread(postId, subreddit, deadline, now))) return status()
+    await redis.hSet(K.cycle, {readAt: new Date().toISOString()})
+    await dropSeedAfterFullCycle()
+    cycle = await redis.hGetAll(K.cycle)
+  }
+  if (!cycle.pushedAt) await push(cycle)
+  return status()
 }
 
 export async function status(): Promise<string> {
@@ -571,6 +587,19 @@ export async function status(): Promise<string> {
   const pushed = cycle.pushedAt
     ? `last push ${cycle.pushedAt} (${cycle.pushed ?? 0} rows)`
     : 'not pushed yet'
-  const seed = (await redis.exists(K.seed)) ? '' : ' Seed no longer needed.'
-  return `Read started ${cycle.startedAt ?? '-'}; ${pushed}${cycle.note ? `; ${cycle.note}` : ''}.${seed} ${parts.join(' · ')}`
+  const seeded = await redis.get(K.seeded)
+  const seed =
+    seeded === undefined
+      ? 'Seed not loaded yet.'
+      : (await redis.exists(K.seed))
+        ? `Seed loaded (${seeded} edit times).`
+        : 'Seed no longer needed: the last_seen_seed table can be dropped.'
+  const last = await redis.get(K.lastError)
+  const error = last
+    ? ` LAST RUN FAILED ${last}${/is not allowed/.test(last) ? " (the fetch domain is waiting for Reddit's approval)" : ''}.`
+    : ''
+  const read = cycle.startedAt
+    ? `Read started ${cycle.startedAt}`
+    : 'No read started yet'
+  return `${read}; ${pushed}${cycle.note ? `; ${cycle.note}` : ''}. ${seed}${error} ${parts.join(' · ')}`
 }
