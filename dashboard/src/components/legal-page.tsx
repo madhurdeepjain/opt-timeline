@@ -9,7 +9,7 @@ export const ISSUES_URL = `${REPO_URL}/issues`
  * for their data to be removed without linking their comment in public. Empty:
  * the pages offer GitHub issues only.
  */
-export const CONTACT_REDDIT_USER = ''
+export const CONTACT_REDDIT_USER = 'a_reddditor'
 
 /** Shared shell for the privacy policy and terms: nav, readable column, footer. */
 export default function LegalPage({
