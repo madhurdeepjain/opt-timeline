@@ -97,20 +97,28 @@ function render(): void {
   renderPosition()
 }
 
+/** When the last read finished, in US Eastern time: "Nov 28, 3:14 PM ET". */
+function updatedET(iso: string): string {
+  const at = new Date(iso)
+  try {
+    return `${at.toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})} ET`
+  } catch {
+    return at.toLocaleString() // no time zone data in this browser
+  }
+}
+
 async function load(): Promise<void> {
   const sub = $<HTMLParagraphElement>('sub')
   try {
     const rsp = await fetch(`/${Endpoint.GetStats}`)
     if (!rsp.ok) throw Error(`HTTP ${rsp.status}`)
     stats = (await rsp.json()) as StatsRsp
-    const updated = stats.readAt
-      ? new Date(stats.readAt).toLocaleDateString()
-      : 'not yet'
+    const updated = stats.readAt ? updatedET(stats.readAt) : 'not yet'
     sub.textContent =
       stats.home !== undefined
         ? `The live numbers are in the dashboard post in r/${stats.home || 'the app’s home subreddit'}.`
         : stats.recent > 0
-          ? `Cases approved in the last ${stats.windowDays} days, as reported in the megathreads (${stats.recent} cases). Updated ${updated}.`
+          ? `${stats.recent} cases approved in the last ${stats.windowDays} days, as reported in the megathreads. Updated ${updated}.`
           : 'No data yet: the first read of the megathreads hasn’t finished.'
   } catch {
     sub.textContent = 'Couldn’t load the numbers right now. Try again later.'
