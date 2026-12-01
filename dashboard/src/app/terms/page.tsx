@@ -8,8 +8,8 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service" effective="28 November 2026">
       <p>
         These terms cover OPT Timeline (&ldquo;the tracker&rdquo;): the <code>opt-timeline</code> app on
-        Reddit&rsquo;s Developer Platform (including the dashboard post it can add to a subreddit) and this
-        dashboard. By using the tracker you agree to them. The tracker is
+        Reddit&rsquo;s Developer Platform (including its dashboard post) and this website, which shows an archive of
+        earlier data. By using the tracker you agree to them. The tracker is
         a free, non-commercial, <A href={REPO_URL}>open-source</A> project.
       </p>
 

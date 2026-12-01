@@ -16,7 +16,7 @@ function Contact() {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" effective="28 November 2026">
+    <LegalPage title="Privacy Policy" effective="1 December 2026">
       <p>
         OPT Timeline (&ldquo;the tracker&rdquo;) is a free, non-commercial, <A href={REPO_URL}>open-source</A>{' '}
         project. It has two parts:
@@ -24,15 +24,13 @@ export default function PrivacyPage() {
       <List>
         <li>
           <strong>The Reddit app</strong> (<code>opt-timeline</code>), which runs on Reddit&rsquo;s Developer
-          Platform. It is installed on one small subreddit run by the maintainer, and from there reads a few public
-          megathreads on r/f1visa and r/USCIS.
+          Platform. It is installed on a subreddit run by the maintainer, reads a few public megathreads on r/f1visa
+          and r/USCIS, and shows current statistics in a post on that subreddit. Everything it collects stays on
+          Reddit.
         </li>
         <li>
-          <strong>This dashboard</strong>, which shows statistics built from what the app reads.
-        </li>
-        <li>
-          <strong>A post inside Reddit</strong> that the app can add to a subreddit, showing the same statistics
-          without leaving Reddit.
+          <strong>This website</strong>, which shows an archive of statistics collected by an earlier version of the
+          project, up to 21 October 2026. It is no longer updated.
         </li>
       </List>
       <p>This policy explains what data the tracker collects, how it is used, and how to have it removed.</p>
@@ -57,45 +55,47 @@ export default function PrivacyPage() {
         <li>the comment&rsquo;s ID and link, and when it was posted and last changed.</li>
       </List>
       <p>
-        <strong>Authors.</strong> The author&rsquo;s Reddit account ID is used only inside Reddit&rsquo;s Developer
-        Platform, to recognise follow-up posts about the same application (for example &ldquo;approved today&rdquo;
-        after an earlier timeline post). Usernames and account IDs are never sent outside Reddit. Each data point does
-        link back to the original comment on Reddit, where the author&rsquo;s username is shown as usual.
+        <strong>Authors.</strong> The author&rsquo;s Reddit account ID is used only to recognise follow-up posts
+        about the same application (for example &ldquo;approved today&rdquo; after an earlier timeline post).
       </p>
       <p>
-        <strong>Comment text.</strong> The text of a comment is processed only within Reddit&rsquo;s Developer
-        Platform, to extract the fields above. It is not stored and not sent to any external server.
+        <strong>Comment text.</strong> The text of a comment is processed only to extract the fields above. It is not
+        stored.
       </p>
 
-      <H2>2. Where the data is stored</H2>
-      <List>
-        <li>
-          <strong>Reddit&rsquo;s Developer Platform</strong> (the app&rsquo;s own storage) holds the working data the
-          app needs: the extracted fields, author account IDs, and a fingerprint (hash) of each comment&rsquo;s text,
-          used to notice edits. These copies expire after 14 days if they stop being refreshed.
-        </li>
-        <li>
-          <strong>Supabase</strong>, a database host, holds the extracted fields listed above (no usernames, account
-          IDs or text). They are <strong>public</strong>: this dashboard reads them directly from the database, so
-          anyone can download them through the dashboard or the database&rsquo;s public read-only API.
-        </li>
-        <li>
-          <strong>Edit times from an earlier version.</strong> Before the Reddit app, a script recorded when each
-          comment was last edited. Reddit doesn&rsquo;t give apps edit times, so a private, non-public Supabase table
-          keeps those times with comment IDs and a text fingerprint until the app has read every thread once (about a
-          day); then it is deleted.
-        </li>
-      </List>
+      <H2>2. Where the app keeps it</H2>
+      <p>
+        Only in the app&rsquo;s own storage on Reddit&rsquo;s Developer Platform: the extracted fields, author account
+        IDs, and a fingerprint (hash) of each comment&rsquo;s text, used to notice edits. The app sends nothing to any
+        server outside Reddit. Its copies expire after 14 days if they stop being refreshed.
+      </p>
 
       <H2>3. Deleted comments and accounts</H2>
       <p>
         The app re-reads every thread about once a day. If a comment is deleted or removed, or its author&rsquo;s
-        account is deleted, every record derived from it is deleted from the app&rsquo;s storage and from Supabase at
-        the next refresh, normally within a day. Our database host may keep backups for a short time after that.
+        account is deleted, every record derived from it is deleted from the app&rsquo;s storage at the next read,
+        normally within a day.
       </p>
 
-      <H2>4. Visitors to this dashboard</H2>
-      <p>The dashboard has no accounts and no sign-in.</p>
+      <H2>4. The post inside Reddit</H2>
+      <p>
+        The post shows only aggregate numbers (median waits and case counts), never comments, links or usernames. If
+        you enter your filing date to compare it with recent approvals, that date stays on your device: it is never
+        sent to the app or stored.
+      </p>
+
+      <H2>5. This website</H2>
+      <p>
+        The website shows an archive collected by an earlier version of the project, which read the same megathreads
+        up to 21 October 2026. It holds the extracted fields listed in section 1 for each application, with a link to
+        the comment on Reddit (where the author&rsquo;s username is shown as usual), but no usernames, account IDs or
+        comment text. It is stored with Supabase, a database host, and is <strong>public</strong>: the website reads
+        it directly from the database, so anyone can download it through the website or the database&rsquo;s public
+        read-only API. The archive is no longer updated, so a comment deleted on Reddit since then is not removed from
+        it automatically: ask, as described in section 7, and it will be. Our database host may keep backups for a
+        short time after a removal.
+      </p>
+      <p>The website has no accounts and no sign-in.</p>
       <List>
         <li>
           <strong>Analytics.</strong> It uses Vercel Web Analytics, which does not use cookies. It records the pages
@@ -104,8 +104,8 @@ export default function PrivacyPage() {
           hours.
         </li>
         <li>
-          <strong>Data requests.</strong> Your browser loads the statistics directly from Supabase, which, like any
-          web server, sees your IP address and browser details.
+          <strong>Data requests.</strong> Your browser loads the archive directly from Supabase, which, like any web
+          server, sees your IP address and browser details.
         </li>
         <li>
           <strong>Browser storage.</strong> Your theme, filter preferences and any dates you enter in &ldquo;Your
@@ -113,14 +113,6 @@ export default function PrivacyPage() {
           anyone else, and you can clear them at any time from the page or your browser settings.
         </li>
       </List>
-
-      <H2>5. The post inside Reddit</H2>
-      <p>
-        The post shows only aggregate numbers (median waits and case counts), never comments, links or usernames.
-        On the maintainer&rsquo;s subreddit it computes them from the app&rsquo;s own storage; anywhere else it reads
-        them from the public Supabase table described above. If you enter your filing date to compare it with
-        recent approvals, that date stays on your device: it is never sent to the app or stored.
-      </p>
 
       <H2>6. How data is used and shared</H2>
       <p>
@@ -130,18 +122,18 @@ export default function PrivacyPage() {
       <p>
         The tracker does <strong>not</strong> sell, license or rent any data, does not use it for advertising, and
         does not use it to train machine-learning or AI models. Apart from the public statistics themselves, data is
-        handled only by the services that run the tracker: Reddit (Developer Platform), Supabase (database) and
-        Vercel (website hosting and analytics).
+        handled only by the services that run the tracker: Reddit (Developer Platform, for the app), and Supabase
+        (database) and Vercel (hosting and analytics) for the website.
       </p>
 
       <H2>7. Your choices</H2>
       <List>
         <li>
-          <strong>Delete your comment</strong> on Reddit, and your data is removed as described in section 3.
+          <strong>Delete your comment</strong> on Reddit, and the app removes your data as described in section 3.
         </li>
         <li>
-          <strong>Ask to be left out</strong> without deleting your comment: <Contact /> with a link to the comment.
-          It is then excluded from every future refresh, normally within a day and always within 30 days.
+          <strong>Ask to be left out</strong>, of the app, the website archive or both: <Contact /> with a link to the
+          comment. It is removed within 30 days, usually much sooner.
         </li>
       </List>
 

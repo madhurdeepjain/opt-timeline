@@ -166,27 +166,3 @@ test('unchanged text keeps its recorded time; changed text is dated now', () => 
   )
   assert.equal(lastSeenFor(c, 'other', known, now), now)
 })
-
-test('the seed matches text that Devvit hands over HTML-escaped', () => {
-  const now = new Date('2026-11-28T00:00:00Z')
-  const raw = buildRecord(
-    comment({edited: true, body: 'Date Applied: 12/28 <PP>'}),
-    'USCIS',
-    undefined,
-    now,
-  )
-  assert.ok(raw)
-  const seed = {
-    body_hash: raw.body_hash,
-    last_seen_utc: '2025-03-02T00:00:00.000Z',
-    seed: true,
-  }
-  const escaped = comment({
-    edited: true,
-    body: 'Date Applied: 12/28 &lt;PP&gt;',
-  })
-  assert.equal(
-    lastSeenFor(escaped, 'x', seed, now).toISOString(),
-    seed.last_seen_utc,
-  )
-})

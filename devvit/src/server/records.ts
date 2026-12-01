@@ -1,6 +1,7 @@
 // From Reddit comments to timeline records: one record per timeline comment
 // (`PostRecord`, kept in the app's Redis), then one per application after an
-// author's posts are merged (`AppRecord`, what Supabase stores).
+// author's posts are merged (`AppRecord`, what the dashboard post's numbers are
+// computed from). Everything stays inside the app.
 
 import {createHash} from 'node:crypto'
 import {UNKNOWN_EDIT_WINDOW_DAYS} from './config.ts'
@@ -26,7 +27,7 @@ export type CommentLike = {
 }
 
 type Meta = {
-  /** Bare id36, e.g. "abc123" (the Supabase primary key). */
+  /** Bare id36, e.g. "abc123". */
   comment_id: string
   created_utc: string
   /** Last time the comment's text is known to have changed (see lastSeenFor). */
@@ -35,7 +36,7 @@ type Meta = {
   permalink: string
 }
 
-/** One timeline comment. Stays inside the app (Redis): never sent to Supabase. */
+/** One timeline comment, as kept in the app's Redis. */
 export type PostRecord = ParsedFields &
   Derived &
   Meta & {
@@ -45,7 +46,7 @@ export type PostRecord = ParsedFields &
     body_hash: string
   }
 
-/** One application: the row stored in Supabase. */
+/** One application, after merging an author's posts. */
 export type AppRecord = ParsedFields & Derived & Meta
 
 const SKIP_AUTHORS = new Set(['automoderator', '[deleted]', 'opttracker_bot'])
@@ -67,30 +68,14 @@ export function isGone(
 export const bodyHash = (body: string): string =>
   createHash('md5').update(body, 'utf8').digest('hex')
 
-const unescapeHtml = (s: string): string =>
-  s.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
-
-/**
- * Does `body` still have the text `known` was recorded for? The seed hashed the
- * scraper's copy (Reddit JSON with raw_json=1, entities decoded); Devvit may
- * hand over the same text HTML-escaped, so both forms count.
- */
-function sameText(body: string, hash: string, known: Known): boolean {
-  return (
-    known.body_hash === hash ||
-    (known.seed === true && known.body_hash === bodyHash(unescapeHtml(body)))
-  )
-}
-
-/** What the app remembered about a comment: from its own earlier read, or the scraper-era seed. */
-export type Known = {body_hash: string; last_seen_utc: string; seed?: boolean}
+/** What the app remembered about a comment from its own earlier read. */
+export type Known = {body_hash: string; last_seen_utc: string}
 
 /**
  * When the comment's current text was written. Reddit gives apps only an
  * `edited` flag, so:
  * - unedited: its creation time;
- * - text unchanged since an earlier read (or the scraper-era seed): the time
- *   recorded then;
+ * - text unchanged since an earlier read: the time recorded then;
  * - text changed since an earlier read: now (reads are daily, so this is within
  *   a day of the edit);
  * - edited, never seen before: assume the edit was within
@@ -104,7 +89,7 @@ export function lastSeenFor(
 ): Date {
   if (!c.edited) return c.createdAt
   if (known)
-    return sameText(c.body, hash, known) ? new Date(known.last_seen_utc) : now
+    return known.body_hash === hash ? new Date(known.last_seen_utc) : now
   const cap = c.createdAt.getTime() + UNKNOWN_EDIT_WINDOW_DAYS * 86_400_000
   return new Date(Math.min(now.getTime(), cap))
 }
@@ -242,10 +227,10 @@ export function mergeByAuthor(records: PostRecord[]): AppRecord[] {
 }
 
 /**
- * What leaves Reddit: drop the fields that stay inside the app (author id, text
- * fingerprint) and the two free-text snippets the parser copies verbatim from a
- * comment (the "Type:" line and the biometrics location), so no comment text
- * reaches the database. The application type still goes out as normalized_type.
+ * An application record: drop the fields only needed while merging (author id,
+ * text fingerprint) and the two free-text snippets the parser copies verbatim
+ * from a comment (the "Type:" line and the biometrics location), which nothing
+ * downstream uses. The application type remains as normalized_type.
  */
 export function toApp(r: PostRecord): AppRecord {
   const {author_id: _a, body_hash: _b, ...app} = r

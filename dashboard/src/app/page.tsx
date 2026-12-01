@@ -15,6 +15,7 @@ import { ProcessingTimeChart, MonthlyTrendChart, WaitTrendChart } from '@/compon
 import WaitWindowPicker from '@/components/wait-window-picker'
 import DataTable from '@/components/data-table'
 // import PersonalTimeline from '@/components/personal-timeline' // the author's own case; hidden for now
+import ArchiveNotice from '@/components/archive-notice'
 import Footer from '@/components/footer'
 import WhereAreYouCard from '@/components/where-are-you'
 import StageFunnel from '@/components/stage-funnel'
@@ -278,6 +279,8 @@ export default function Home() {
       <Nav lastUpdated={fetchedAt} />
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-6 py-6 space-y-10">
+        <ArchiveNotice />
+
 
         {/* Loading / Error states */}
         {loading && (

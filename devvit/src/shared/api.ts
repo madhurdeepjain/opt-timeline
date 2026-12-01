@@ -11,6 +11,11 @@ export type WaitGroup = {
 
 /** What the in-Reddit post shows: aggregate numbers only, no records or links. */
 export type StatsRsp = {
+  /**
+   * Set when this isn't the home subreddit: only the home installation reads
+   * the megathreads, so the numbers live in the dashboard post there.
+   */
+  home?: string
   /** ISO time the data was read from Reddit, or null if never */
   readAt: string | null
   windowDays: number

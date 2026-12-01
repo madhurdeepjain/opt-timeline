@@ -12,7 +12,14 @@ import {
   type StatsRsp,
 } from '../shared/api.ts'
 import {getStats} from './stats.ts'
-import {acceptDrop, restartCycle, status, tick} from './sync.ts'
+import {
+  acceptDrop,
+  homeSubreddit,
+  notHome,
+  restartCycle,
+  status,
+  tick,
+} from './sync.ts'
 
 type AnyRsp = UiResponse | TriggerResponse | ErrorRsp | StatsRsp
 
@@ -73,8 +80,14 @@ async function route(
   writeJson<PartialJsonValue>('status' in rsp ? rsp.status : 200, rsp, rspMsg)
 }
 
-/** A moderator adds the dashboard post to their subreddit (never automatic). */
+/** A moderator adds the dashboard post to the home subreddit (never automatic). */
 async function createPost(): Promise<UiResponse> {
+  if (await notHome()) {
+    const home = await homeSubreddit()
+    return toast(
+      `The dashboard post only has data in ${home ? `r/${home}` : 'the home subreddit'}, where the app reads the megathreads.`,
+    )
+  }
   const post = await reddit.submitCustomPost({
     title: 'How long is OPT / STEM OPT taking right now?',
     entry: 'default',

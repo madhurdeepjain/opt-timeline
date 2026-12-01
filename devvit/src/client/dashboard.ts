@@ -106,9 +106,11 @@ async function load(): Promise<void> {
       ? new Date(stats.readAt).toLocaleDateString()
       : 'not yet'
     sub.textContent =
-      stats.recent > 0
-        ? `Cases approved in the last ${stats.windowDays} days, as reported in the megathreads (${stats.recent} cases). Updated ${updated}.`
-        : 'No data yet: the first read of the megathreads hasn’t finished.'
+      stats.home !== undefined
+        ? `The live numbers are in the dashboard post in r/${stats.home || 'the app’s home subreddit'}.`
+        : stats.recent > 0
+          ? `Cases approved in the last ${stats.windowDays} days, as reported in the megathreads (${stats.recent} cases). Updated ${updated}.`
+          : 'No data yet: the first read of the megathreads hasn’t finished.'
   } catch {
     sub.textContent = 'Couldn’t load the numbers right now. Try again later.'
   }

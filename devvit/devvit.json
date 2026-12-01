@@ -15,27 +15,15 @@
     },
     "redis": true,
     "http": {
-      "enable": true,
-      "domains": ["eynetgcapnwsmiapvzme.supabase.co"]
+      "enable": false
     }
   },
   "settings": {
     "global": {
-      "supabaseSecretKey": {
-        "type": "string",
-        "label": "Supabase secret key",
-        "helpText": "sb_secret_\u2026 key of the dashboard's Supabase project. Set with: npx devvit settings set supabaseSecretKey",
-        "isSecret": true
-      },
-      "supabasePublishableKey": {
-        "type": "string",
-        "label": "Supabase publishable key",
-        "helpText": "sb_publishable_\u2026 key of the same project (public, read-only). The dashboard post reads with it when it can't use this installation's own records."
-      },
       "homeSubreddit": {
         "type": "string",
         "label": "Home subreddit",
-        "helpText": "The one installation that reads and writes to the database (e.g. opt_timeline_dev). Other installations do nothing."
+        "helpText": "The one installation that reads the megathreads (e.g. opt_timeline_dev); its dashboard post has the numbers. Other installations don't read."
       },
       "excludedComments": {
         "type": "string",
@@ -70,7 +58,7 @@
       },
       {
         "label": "[OPT Timeline] Create dashboard post",
-        "description": "Add a post to this subreddit that shows current OPT / STEM OPT wait times.",
+        "description": "Add a post that shows current OPT / STEM OPT wait times (home subreddit only).",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/create-post"
@@ -84,7 +72,7 @@
       },
       {
         "label": "[OPT Timeline] Accept big drop",
-        "description": "Skip the shrink checks for this read (use when far fewer records is real), and push now if the read is finished.",
+        "description": "Re-read every thread with the shrink check off (use when a thread really lost most of its timelines).",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/accept-drop"

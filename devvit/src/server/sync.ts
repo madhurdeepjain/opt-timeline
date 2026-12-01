@@ -1,4 +1,5 @@
-// The read → merge → push cycle, driven by a scheduled job every few minutes.
+// The read → merge cycle, driven by a scheduled job every few minutes. Every
+// record stays in this installation's Redis; nothing leaves Reddit.
 //
 // Reddit ends any request at ~90 s (without an error, often before `finally`
 // runs), and reading a big megathread takes several minutes, so the work is a
@@ -13,9 +14,8 @@
 //              fetched one by one (nearly all turn out deleted);
 //   finishing  the thread's records replace the previous cycle's (idempotent,
 //              so a run killed half-way through just finishes it next time);
-//   done
-//   push       once every thread is done, posts are merged per author and the
-//              result replaces the Supabase table.
+//   done       once every thread is done, the read is complete: the dashboard
+//              post (stats.ts) merges the records per author and shows them.
 //
 // Every step saves as it goes, so a killed run loses at most one batch.
 
@@ -40,22 +40,16 @@ import {
   mergeByAuthor,
   type PostRecord,
 } from './records.ts'
-import {countRows, fetchSeed, pushRecords} from './supabase.ts'
 
 // ── Redis layout ──────────────────────────────────────────────────────────────
 const K = {
   lock: 'lock',
-  /** hash: startedAt, readAt (all threads done), pushedAt, pushed, force, note */
+  /** hash: startedAt, readAt (all threads done), records, force, note */
   cycle: 'cycle',
-  /** row count of the last successful push (the shrink check's baseline) */
-  pushed: 'pushed',
   /** "<ISO time> <message>" of the last failed run; cleared by a successful one */
   lastError: 'last-error',
   /** when the last complete read finished (survives the next cycle's start) */
   lastReadAt: 'last-read-at',
-  /** hash: bare id → "md5|lastSeenISO|seed", the scraper-era edit times (see fetchSeed) */
-  seed: 'seed',
-  seeded: 'seeded',
   /** hash: phase (read | lookup | finishing | done), passes, queued, count */
   thread: (t: T3) => `thread:${t}`,
   /** zset: every top-level id in the thread this cycle */
@@ -74,15 +68,14 @@ const LOCK_TTL_MS = 100_000 // > the ~90 s request limit, so a killed run can't 
 const BATCH = 100
 /** A thread whose read finds fewer than this share of last cycle's records keeps last cycle's. */
 const THREAD_KEEP_RATIO = 0.5
-/** A push that would shrink the table below this share of the last one is held. */
-const TABLE_KEEP_RATIO = 0.7
+/** The dashboard post's cached numbers (stats.ts); cleared when a read finishes. */
+export const STATS_CACHE_KEY = 'stats-cache'
 
-const packKnown = (k: Known): string =>
-  `${k.body_hash}|${k.last_seen_utc}${k.seed ? '|seed' : ''}`
+const packKnown = (k: Known): string => `${k.body_hash}|${k.last_seen_utc}`
 function unpackKnown(s: string | undefined): Known | undefined {
   if (!s) return undefined
-  const [body_hash = '', last_seen_utc = '', source] = s.split('|')
-  return {body_hash, last_seen_utc, seed: source === 'seed'}
+  const [body_hash = '', last_seen_utc = ''] = s.split('|')
+  return {body_hash, last_seen_utc}
 }
 
 async function allMembers(key: string): Promise<string[]> {
@@ -122,14 +115,21 @@ async function withLock(fn: () => Promise<string>): Promise<string> {
 }
 
 /**
- * Only one installation may write to the database: each installation has its
- * own Redis and scheduler, and a push replaces the whole table. The
- * `homeSubreddit` setting names the one that does.
+ * Only one installation reads the megathreads: each installation has its own
+ * Redis and scheduler, so without this every subreddit that installed the app
+ * would repeat the whole read. The `homeSubreddit` setting names the one that
+ * does; its dashboard post is the one with data.
  */
+export async function homeSubreddit(): Promise<string | undefined> {
+  return (
+    (await settings.get<string>('homeSubreddit'))
+      ?.replace(/^r\//i, '')
+      .toLowerCase() || undefined
+  )
+}
+
 export async function notHome(): Promise<string | undefined> {
-  const home = (await settings.get<string>('homeSubreddit'))
-    ?.replace(/^r\//i, '')
-    .toLowerCase()
+  const home = await homeSubreddit()
   if (!home)
     return 'The homeSubreddit setting is not set; nothing runs until it is.'
   if (context.subredditName.toLowerCase() !== home)
@@ -146,12 +146,9 @@ class ThreadWriter {
   #seen: {member: string; score: number}[] = []
   #ids: {member: string; score: number}[] = []
   read = 0
-  /** Edited comments whose text did / didn't match the scraper-era seed. */
-  seedMatched = 0
-  seedChanged = 0
   readonly thread: T3
   readonly subreddit: string
-  /** bare id → packed Known (last cycle + seed) */
+  /** bare id → packed Known (last cycle's fingerprints) */
   readonly prior: Record<string, string>
   readonly now: Date
   readonly excluded: ReadonlySet<string>
@@ -192,11 +189,6 @@ class ThreadWriter {
         body_hash: hash,
         last_seen_utc: lastSeen.toISOString(),
       })
-      if (known?.seed && c.edited) {
-        if (lastSeen.getTime() === Date.parse(known.last_seen_utc))
-          this.seedMatched++
-        else this.seedChanged++
-      }
       try {
         const rec = buildRecord(c, this.subreddit, known, this.now)
         if (rec) this.#records[bare] = JSON.stringify(rec)
@@ -247,8 +239,8 @@ async function stepThread(
     await finishThread(t, subreddit)
     return true
   }
-  // Last cycle's fingerprints, falling back to the scraper-era seed.
-  const prior = {...(await allHash(K.seed)), ...(await allHash(K.known(t)))}
+  // Last cycle's fingerprints: when each comment's current text was first seen.
+  const prior = await allHash(K.known(t))
   const w = new ThreadWriter(t, subreddit, prior, now, await excludedIds())
   try {
     while (Date.now() < deadline) {
@@ -274,7 +266,7 @@ async function stepThread(
       }
       await w.flush()
       console.log(
-        `[sync] r/${subreddit} ${t}: read complete (${w.read} this run; seed ${w.seedMatched} matched, ${w.seedChanged} changed since)`,
+        `[sync] r/${subreddit} ${t}: read complete (${w.read} comments this run)`,
       )
       await finishThread(t, subreddit)
       return true
@@ -393,7 +385,7 @@ async function finishThread(t: T3, subreddit: string): Promise<void> {
       // deletion. Keep last cycle's and flag it.
       const note = `r/${subreddit} ${t}: read ${count} records vs ${before}, kept the previous ones`
       console.error(
-        `[sync] ${note}. If the drop is real, use "Accept big drop" and "Restart read".`,
+        `[sync] ${note}. If the drop is real, use "Accept big drop".`,
       )
       await redis.hSet(K.cycle, {note})
       await redis.del(K.next(t), K.knownNext(t), K.ids(t), K.seen(t))
@@ -417,7 +409,7 @@ async function finishThread(t: T3, subreddit: string): Promise<void> {
 
 // ── The cycle ─────────────────────────────────────────────────────────────────
 
-async function startCycle(now: Date): Promise<void> {
+async function startCycle(now: Date, force = false): Promise<void> {
   for (const {postId} of THREADS) {
     await redis.del(
       K.thread(postId),
@@ -429,43 +421,13 @@ async function startCycle(now: Date): Promise<void> {
     await redis.hSet(K.thread(postId), {phase: 'read', passes: '0'})
   }
   await redis.del(K.cycle)
-  await redis.hSet(K.cycle, {startedAt: now.toISOString()})
-  console.log(`[sync] cycle started ${now.toISOString()}`)
-}
-
-/**
- * Load the scraper-era edit times once (see supabase.ts fetchSeed). Returns
- * false if the table isn't there yet, so nothing is read before it is.
- */
-async function ensureSeed(): Promise<boolean> {
-  if ((await redis.get(K.seeded)) !== undefined) return true
-  const seed = await fetchSeed()
-  if (!seed) return false
-  const entries = [...seed.entries()]
-  for (let i = 0; i < entries.length; i += 500)
-    await redis.hSet(
-      K.seed,
-      Object.fromEntries(
-        entries
-          .slice(i, i + 500)
-          .map(([id, k]) => [id, packKnown({...k, seed: true})]),
-      ),
-    )
-  await redis.set(K.seeded, String(entries.length))
-  console.log(`[sync] loaded ${entries.length} scraper-era edit times`)
-  return true
-}
-
-/**
- * After a full cycle every comment's fingerprint lives in its thread's `known`
- * hash, so the seed is no longer needed: drop it (and say so in the status, so
- * the Supabase table can be dropped too).
- */
-async function dropSeedAfterFullCycle(): Promise<void> {
-  if (await redis.exists(K.seed)) {
-    await redis.del(K.seed)
-    console.log('[sync] scraper-era seed no longer needed; dropped from Redis')
-  }
+  await redis.hSet(K.cycle, {
+    startedAt: now.toISOString(),
+    ...(force ? {force: '1'} : {}),
+  })
+  console.log(
+    `[sync] cycle started ${now.toISOString()}${force ? ' (shrink check off)' : ''}`,
+  )
 }
 
 /** When the last complete read finished, if there has been one. */
@@ -482,43 +444,17 @@ export async function mergedRecords(): Promise<AppRecord[]> {
   return mergeByAuthor(posts)
 }
 
-async function push(cycle: Record<string, string>): Promise<void> {
-  const records = await mergedRecords()
-  const force = cycle.force === '1'
-  const last = Number((await redis.get(K.pushed)) ?? 0) || (await countRows())
-  let held: string | undefined
-  if (records.length === 0) held = 'held: the read produced no records'
-  else if (!force && last && records.length < last * TABLE_KEEP_RATIO)
-    held = `held: ${records.length} records vs ${last} in the table`
-  if (held) {
-    console.error(
-      `[sync] push ${held}; nothing written. If the drop is real, use "Accept big drop".`,
-    )
-    await redis.hSet(K.cycle, {pushedAt: new Date().toISOString(), note: held})
-    return
-  }
-  await pushRecords(records, new Date(cycle.readAt ?? Date.now()))
-  await redis.set(K.pushed, String(records.length))
-  await redis.del('stats-cache') // the post shows the new numbers right away
-  await redis.hSet(K.cycle, {
-    pushedAt: new Date().toISOString(),
-    pushed: String(records.length),
-    note: '',
-  })
-  console.log(`[sync] pushed ${records.length} records`)
-}
-
-/** Accept a big drop for this cycle: skip the shrink checks, and push now if the read is finished. */
+/**
+ * A thread whose read came back far smaller than last time keeps last time's
+ * records. When the drop is real (mass deletion), this re-reads every thread
+ * with that check off.
+ */
 export function acceptDrop(): Promise<string> {
   return withLock(async () => {
     const off = await notHome()
     if (off) return off
-    await redis.hSet(K.cycle, {force: '1'})
-    const cycle = await redis.hGetAll(K.cycle)
-    if (!cycle.readAt)
-      return 'Shrink checks are off until this read finishes; it will push then.'
-    await push(cycle)
-    return status()
+    await startCycle(new Date(), true)
+    return 'Started a new read of every thread with the shrink check off.'
   })
 }
 
@@ -554,27 +490,24 @@ export function tick(): Promise<string> {
 async function advance(): Promise<string> {
   const now = new Date()
   const deadline = now.getTime() + RUN_BUDGET_MS
-  if (!(await ensureSeed()))
-    return 'Waiting for the database migration: the last_seen_seed table is missing. Run `supabase db push`.'
   let cycle = await redis.hGetAll(K.cycle)
   const due =
     !cycle.startedAt ||
-    (cycle.pushedAt &&
+    (cycle.readAt &&
       now.getTime() - Date.parse(cycle.startedAt) >= CYCLE_INTERVAL_MS)
   if (due) {
     await startCycle(now)
     cycle = await redis.hGetAll(K.cycle)
   }
-  if (!cycle.readAt) {
-    for (const {postId, subreddit} of THREADS)
-      if (!(await stepThread(postId, subreddit, deadline, now))) return status()
-    const readAt = new Date().toISOString()
-    await redis.hSet(K.cycle, {readAt})
-    await redis.set(K.lastReadAt, readAt)
-    await dropSeedAfterFullCycle()
-    cycle = await redis.hGetAll(K.cycle)
-  }
-  if (!cycle.pushedAt) await push(cycle)
+  if (cycle.readAt) return status() // nothing to do until the next read is due
+  for (const {postId, subreddit} of THREADS)
+    if (!(await stepThread(postId, subreddit, deadline, now))) return status()
+  const readAt = new Date().toISOString()
+  const records = (await mergedRecords()).length
+  await redis.hSet(K.cycle, {readAt, records: String(records)})
+  await redis.set(K.lastReadAt, readAt)
+  await redis.del(STATS_CACHE_KEY) // the post shows the new numbers right away
+  console.log(`[sync] read complete: ${records} applications`)
   return status()
 }
 
@@ -594,22 +527,15 @@ export async function status(): Promise<string> {
       `r/${subreddit} ${postId.slice(3)}: ${s.phase ?? 'not started'}${s.phase === 'done' ? '' : ` (pass ${s.passes ?? 0}, ${Math.max(left, 0)} left)`}`,
     )
   }
-  const pushed = cycle.pushedAt
-    ? `last push ${cycle.pushedAt} (${cycle.pushed ?? 0} rows)`
-    : 'not pushed yet'
-  const seeded = await redis.get(K.seeded)
-  const seed =
-    seeded === undefined
-      ? 'Seed not loaded yet.'
-      : (await redis.exists(K.seed))
-        ? `Seed loaded (${seeded} edit times).`
-        : 'Seed no longer needed: the last_seen_seed table can be dropped.'
-  const last = await redis.get(K.lastError)
-  const error = last
-    ? ` LAST RUN FAILED ${last}${/is not allowed/.test(last) ? " (the fetch domain is waiting for Reddit's approval)" : ''}.`
-    : ''
   const read = cycle.startedAt
-    ? `Read started ${cycle.startedAt}`
+    ? `Read started ${cycle.startedAt}${cycle.readAt ? `, finished ${cycle.readAt} (${cycle.records ?? 0} applications)` : ', in progress'}`
     : 'No read started yet'
-  return `${read}; ${pushed}${cycle.note ? `; ${cycle.note}` : ''}. ${seed}${error} ${parts.join(' · ')}`
+  const lastDone = await redis.get(K.lastReadAt)
+  const previous =
+    !cycle.readAt && lastDone
+      ? `; the post shows the read finished ${lastDone}`
+      : ''
+  const last = await redis.get(K.lastError)
+  const error = last ? ` LAST RUN FAILED ${last}.` : ''
+  return `${read}${previous}${cycle.note ? `; ${cycle.note}` : ''}.${error} ${parts.join(' · ')}`
 }

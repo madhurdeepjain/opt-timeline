@@ -13,12 +13,6 @@ export const THREADS: readonly {postId: T3; subreddit: string}[] = [
 ]
 
 /**
- * The Supabase project behind the dashboard. Its host must also be listed under
- * permissions.http.domains in devvit.json (and approved by Reddit).
- */
-export const SUPABASE_URL = 'https://eynetgcapnwsmiapvzme.supabase.co'
-
-/**
  * Devvit documents a 30 s limit per request (in practice requests were killed
  * at ~90 s, without an error and often before `finally` runs). A run stops
  * itself well inside the documented limit and saves its progress as it goes;

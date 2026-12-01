@@ -1,0 +1,32 @@
+/**
+ * Link to the live dashboard post on Reddit, once it's in a public subreddit
+ * (e.g. 'https://www.reddit.com/r/<sub>/comments/<id>/'). Empty: no link.
+ */
+export const LIVE_POST_URL = ''
+
+/** The site's data stopped updating when Reddit closed access; say so up front. */
+export default function ArchiveNotice() {
+  return (
+    <div
+      className="rounded-md border px-4 py-3 text-sm"
+      style={{ backgroundColor: 'var(--surface-card)', borderColor: 'var(--primary)', color: 'var(--body)' }}
+      role="note"
+    >
+      <p>
+        <strong style={{ color: 'var(--ink)' }}>These numbers are an archive.</strong> They stop at 21 October 2026,
+        when Reddit stopped letting outside websites read the megathreads.{' '}
+        {LIVE_POST_URL ? (
+          <>
+            Current numbers are in the{' '}
+            <a href={LIVE_POST_URL} className="underline" style={{ color: 'var(--ink)' }} target="_blank" rel="noreferrer">
+              OPT Timeline post on Reddit
+            </a>
+            .
+          </>
+        ) : (
+          'Current numbers will be in a post on Reddit.'
+        )}
+      </p>
+    </div>
+  )
+}

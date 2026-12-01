@@ -1,20 +1,20 @@
 # opt-timeline
 
-How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-moving number. Meanwhile, thousands of applicants post their actual dates in Reddit megathreads. This repo reads those posts with a Reddit app, parses the free-form timelines, and turns them into a dashboard.
+How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-moving number. Meanwhile, thousands of applicants post their actual dates in Reddit megathreads. This repo reads those posts with a Reddit app, parses the free-form timelines, and turns them into live statistics, shown in a dashboard post on Reddit.
 
-**Live: [mdjain.com/opt-timeline](https://www.mdjain.com/opt-timeline)**
+**Archive (to 21 Oct 2026): [mdjain.com/opt-timeline](https://www.mdjain.com/opt-timeline)**
 
 > Crowdsourced and self-reported. Not official USCIS data, not legal advice.
 
 ## How it works
 
 ```
-Reddit megathreads ──▶ Reddit app (Devvit) ──▶ Postgres ──▶ dashboard (Next.js)
-                        read + parse + merge     Supabase     filters + charts, all client-side
+Reddit megathreads ──▶ Reddit app (Devvit) ──▶ dashboard post on Reddit
+                        read + parse + merge     median waits, "where are you"
                         runs on Reddit, daily
 ```
 
-The app runs on [Reddit's Developer Platform](https://developers.reddit.com/) and only reads: it never posts, votes or messages. Comment text and authors stay inside Reddit; only the extracted dates and fields reach the database. See the [privacy policy](https://www.mdjain.com/opt-timeline/privacy).
+The app runs on [Reddit's Developer Platform](https://developers.reddit.com/) and only reads: it never comments, votes or messages, and the only post it makes is its dashboard post. Everything it collects stays on Reddit: Reddit doesn't let it send the data to an outside server, so the website ([`dashboard/`](dashboard/)) now shows a frozen archive that an earlier scraper collected up to 21 October 2026. See the [privacy policy](https://www.mdjain.com/opt-timeline/privacy).
 
 People post something like this in the threads:
 
@@ -32,7 +32,7 @@ Almost nobody follows the template exactly. [`parser.ts`](devvit/src/server/pars
 
 People also post the same application more than once (status updates, reposts in both threads). Each author's posts are merged into one record per application unless they contradict each other (different type, or dates more than a week apart).
 
-If someone deletes their comment or account, every record built from it is deleted.
+If someone deletes their comment or account, the app drops every record built from it at its next daily read.
 
 ## How the numbers work
 
@@ -43,13 +43,14 @@ Medians come with a 95% confidence interval and the number of cases behind them.
 ## Layout
 
 ```
-devvit/      Reddit app (TypeScript): read → parse → merge each author's posts → push
+devvit/      Reddit app (TypeScript): read → parse → merge each author's posts → dashboard post
   src/server/parser.ts   the interesting part: free-form comment → structured record
-  src/server/sync.ts     resumable read of each thread, merge, push to Supabase
+  src/server/sync.ts     resumable read of each thread, kept in the app's storage
   src/server/config.ts   which threads to read
+  src/client/            the dashboard post's page
   patches/               a fix to Devvit's comment listing (see CLAUDE.md)
-dashboard/   Next.js single page. src/lib/data.ts holds all stats/chart math
-supabase/    table schema
+dashboard/   Next.js archive website. src/lib/wait-stats.ts holds the wait-time math (shared with the post)
+supabase/    the archive's table schema
 ```
 
 ## Contributing
