@@ -23,6 +23,8 @@ import {context, reddit, redis, settings} from '@devvit/web/server'
 import type {T1, T3} from '@devvit/web/shared'
 import {
   CYCLE_INTERVAL_MS,
+  GONE_RECHECK_DAYS,
+  LOOKUP_CONCURRENCY,
   READ_PASSES,
   REDIS_TTL_SECONDS,
   RUN_BUDGET_MS,
@@ -62,7 +64,11 @@ const K = {
   /** hash: bare id → "md5|lastSeenISO" for every comment read, this cycle / last */
   knownNext: (t: T3) => `thread:${t}:known-next`,
   known: (t: T3) => `thread:${t}:known`,
+  /** zset: bare id → when it was confirmed deleted / not found (see GONE_RECHECK_DAYS) */
+  gone: (t: T3) => `thread:${t}:gone`,
 }
+
+const DAY_MS = 86_400_000
 
 const LOCK_TTL_MS = 100_000 // > the ~90 s request limit, so a killed run can't block for long
 const BATCH = 100
@@ -145,6 +151,7 @@ class ThreadWriter {
   #known: Record<string, string> = {}
   #seen: {member: string; score: number}[] = []
   #ids: {member: string; score: number}[] = []
+  #gone: {member: string; score: number}[] = []
   read = 0
   readonly thread: T3
   readonly subreddit: string
@@ -168,18 +175,27 @@ class ThreadWriter {
   }
 
   /**
-   * Record one top-level comment. `c` null means it's gone (deleted, or Reddit
-   * says not found); `keep` carries last cycle's record when a lookup failed
-   * for another reason.
+   * Record one top-level comment. `c` null means there's no comment to read:
+   * `notFound` when Reddit says it doesn't exist, otherwise a lookup failed and
+   * `keep` carries last cycle's record, if any.
    */
-  async add(id: string, c: CommentLike | null, keep?: string): Promise<void> {
+  async add(
+    id: string,
+    c: CommentLike | null,
+    keep?: string,
+    notFound = false,
+  ): Promise<void> {
     const bare = bareId(id)
     this.read++
     this.#seen.push({member: bare, score: Date.now()})
     this.#ids.push({member: bare, score: -1})
     if (this.excluded.has(bare)) {
       // Its author asked to be left out: resolved, but nothing kept.
-    } else if (c && !isGone(c)) {
+    } else if ((c && isGone(c)) || notFound) {
+      // Deleted, removed or not found: nothing kept but the id, so later reads
+      // can skip it (see GONE_RECHECK_DAYS).
+      this.#gone.push({member: bare, score: Date.now()})
+    } else if (c) {
       const known = unpackKnown(this.prior[bare])
       const hash = bodyHash(c.body)
       const lastSeen = lastSeenFor(c, hash, known, this.now)
@@ -218,7 +234,12 @@ class ThreadWriter {
     // ids also gets the first page's ids, which aren't in the "load more" queue.
     // (Re-scoring ids already read doesn't matter: only unread ids are queued.)
     if (this.#ids.length) await redis.zAdd(K.ids(t), ...this.#ids)
+    if (this.#gone.length) {
+      await redis.zAdd(K.gone(t), ...this.#gone)
+      await redis.expire(K.gone(t), (GONE_RECHECK_DAYS + 14) * 86_400)
+    }
     if (this.#seen.length) await redis.zAdd(K.seen(t), ...this.#seen)
+    this.#gone = []
     this.#records = {}
     this.#known = {}
     this.#ids = []
@@ -310,6 +331,7 @@ async function readPass(
       K.ids(t),
       ...queue.map((member, i) => ({member, score: i})),
     )
+    await skipKnownGone(t, queue)
     await redis.hSet(K.thread(t), {queued: '1'})
     queued = true
   }
@@ -342,22 +364,62 @@ async function readPass(
   return !listing.hasMore
 }
 
-/** Fetch ids "load more" never returned, one at a time. Returns true when none are left. */
+/**
+ * Mark the queue's recently confirmed-deleted comments as resolved, so this
+ * read neither requests them again nor looks them up one by one. Entries older
+ * than GONE_RECHECK_DAYS are dropped first, so those get checked again.
+ */
+async function skipKnownGone(t: T3, queue: string[]): Promise<void> {
+  await redis.zRemRangeByScore(
+    K.gone(t),
+    0,
+    Date.now() - GONE_RECHECK_DAYS * DAY_MS,
+  )
+  const gone = new Set(await allMembers(K.gone(t)))
+  const skip = queue.filter(id => gone.has(id))
+  for (let i = 0; i < skip.length; i += 500)
+    await redis.zAdd(
+      K.seen(t),
+      ...skip.slice(i, i + 500).map(member => ({member, score: 0})),
+    )
+  if (skip.length)
+    console.log(
+      `[sync] ${t}: skipping ${skip.length} comments already known to be deleted`,
+    )
+}
+
+/**
+ * Look up the ids "load more" never returned, LOOKUP_CONCURRENCY at a time
+ * (nearly all turn out deleted). Returns true when none are left. A sign of
+ * rate limiting ends the run without resolving those ids, so the next run
+ * retries them instead of treating them as checked.
+ */
 async function lookupLeftovers(
   t: T3,
   w: ThreadWriter,
   deadline: number,
 ): Promise<boolean> {
   const previous = await allHash(K.posts(t))
-  for (const id of await remaining(t)) {
+  const left = await remaining(t)
+  for (let i = 0; i < left.length; i += LOOKUP_CONCURRENCY) {
     if (Date.now() > deadline) return false
-    try {
-      await w.add(id, await reddit.getCommentById(`t1_${id}` as T1))
-    } catch (err) {
-      const msg = errText(err)
-      // Devvit throws "not found" when Reddit has no such comment any more.
+    const chunk = left.slice(i, i + LOOKUP_CONCURRENCY)
+    const results = await Promise.allSettled(
+      chunk.map(id => reddit.getCommentById(`t1_${id}` as T1)),
+    )
+    for (const [j, res] of results.entries()) {
+      const id = chunk[j] as string
+      if (res.status === 'fulfilled') {
+        await w.add(id, res.value)
+        continue
+      }
+      const msg = errText(res.reason)
       if (/not found/i.test(msg)) {
-        await w.add(id, null)
+        // Devvit throws "not found" when Reddit has no such comment any more.
+        await w.add(id, null, undefined, true)
+      } else if (/\b429\b|RESOURCE_EXHAUSTED|rate.?limit/i.test(msg)) {
+        console.warn(`[sync] lookups rate-limited; continuing next run: ${msg}`)
+        return false
       } else {
         console.warn(
           `[sync] lookup t1_${id} failed, keeping last cycle's record: ${msg}`,

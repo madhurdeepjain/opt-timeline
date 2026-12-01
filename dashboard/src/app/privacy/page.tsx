@@ -74,7 +74,8 @@ export default function PrivacyPage() {
       <p>
         The app re-reads every thread about once a day. If a comment is deleted or removed, or its author&rsquo;s
         account is deleted, every record derived from it is deleted from the app&rsquo;s storage at the next read,
-        normally within a day.
+        normally within a day. The app then keeps only that comment&rsquo;s ID, for up to 30 days, so it doesn&rsquo;t
+        check the same deleted comment again every day.
       </p>
 
       <H2>4. The post inside Reddit</H2>

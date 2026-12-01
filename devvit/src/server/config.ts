@@ -30,6 +30,17 @@ export const CYCLE_INTERVAL_MS = 20 * 3600_000
  */
 export const READ_PASSES = 3
 
+/**
+ * A comment confirmed deleted (or not found) is skipped by later reads for this
+ * long instead of being looked up again every day; after that it's checked
+ * once more, which catches the rare comment a moderator restores. Only its id
+ * is kept.
+ */
+export const GONE_RECHECK_DAYS = 30
+
+/** Leftover comments looked up at once (see sync.ts lookupLeftovers). */
+export const LOOKUP_CONCURRENCY = 8
+
 /** Redis copies of a thread's records expire if the sync stops refreshing them. */
 export const REDIS_TTL_SECONDS = 14 * 86_400
 
