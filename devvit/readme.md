@@ -36,7 +36,7 @@ Moderators see these items in the subreddit's menu:
 
 - `npm test`: type check, lint, unit tests and build.
 - `npm run playtest`: build, upload and install on the test subreddit, rebuilding on changes.
-- `npm run publish`: upload a version for Reddit's review.
+- `npm run publish`: upload a version for Reddit's review (or run the repository's **Release Reddit app** GitHub workflow: "publish", then "install" once approved).
 - `patches/`: a fix to `@devvit/reddit`, applied on `npm install`. Its `getComments` drops the comments Reddit defers into nested "load more" stubs (about a third of each batch) and stops at the first empty batch; the patch re-queues them, and lets a read that runs out of time resume in the next run.
 
 How it works in detail: the repository's `CLAUDE.md` and `docs/self-hosting.md`.

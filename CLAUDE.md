@@ -57,7 +57,7 @@ Reddit closed its public Data API to new requests (Nov 2025) and since ~Oct 2026
 
 - **The app:** its Redis only (per installation; see `K` in `sync.ts`). No outside requests: `permissions.http.enable` is false in `devvit.json`. Asking Reddit for a fetch domain again would need a new review.
 - **The archive website:** Supabase. Schema + RLS in `supabase/migrations/` (`supabase link` then `supabase db push`; not applied by CI). Public read-only `timeline` and `meta` (explicit grants: since Oct 2026 Supabase grants API roles nothing on new tables). The website reads with the *publishable* key (`sb_publishable_…`, browser-safe; `dashboard/.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Nothing writes to it; removal requests are done by hand with the secret key in the Supabase dashboard.
-- `.github/workflows/ci.yml` tests and builds both apps on push/PR; it needs no secrets.
+- `.github/workflows/ci.yml` tests and builds both apps on push/PR; it needs no secrets. `.github/workflows/release-app.yml` (manual only) runs `npx devvit publish` (from `main`, after `npm test`) or `npx devvit install <subreddit>` (after Reddit approves the version), authenticated by the `DEVVIT_AUTH_TOKEN` secret (contents of `~/.devvit/token`); `DEVVIT_ALLOW_SOURCE_UPLOAD=1` answers publish's source-zip prompt.
 - Don't commit real keys or ship a working publishable key in `.env.local.example`, and never commit exports of the data (they contain people's comments); the repo is public.
 
 ### Reddit app internals (`devvit/src/`)

@@ -1,0 +1,87 @@
+name: Release Reddit app
+
+# Manual only (Actions → "Release Reddit app" → Run workflow). Every published
+# version of the Reddit app (devvit/) goes through Reddit's review, so this never
+# runs on its own:
+#   publish  tests, builds and uploads a new version and files it for review
+#            (only from main);
+#   install  once Reddit has approved it, moves a subreddit to the newest version.
+#
+# Needs the repository secret DEVVIT_AUTH_TOKEN: the contents of ~/.devvit/token
+# after `npx devvit login` (see docs/self-hosting.md). The app's settings live on
+# Reddit, so no other secret is needed.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "publish = file a new version for Reddit's review; install = update the subreddit to the newest version (after approval)"
+        type: choice
+        options: [publish, install]
+        default: publish
+      subreddit:
+        description: Subreddit to update (install only)
+        type: string
+        default: opt_timeline
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-reddit-app
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: devvit
+    env:
+      DEVVIT_AUTH_TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
+      # Publish uploads a source zip for review (it respects the root .gitignore,
+      # and a CI checkout holds no local files); this answers the CLI's prompt.
+      DEVVIT_ALLOW_SOURCE_UPLOAD: '1'
+      DEVVIT_DISABLE_METRICS: '1'
+    steps:
+      - name: Check inputs
+        working-directory: .
+        env:
+          ACTION: ${{ inputs.action }}
+          SUBREDDIT: ${{ inputs.subreddit }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ -z "$DEVVIT_AUTH_TOKEN" ]; then
+            echo "::error::The DEVVIT_AUTH_TOKEN secret isn't set (see docs/self-hosting.md)."; exit 1
+          fi
+          if [ "$ACTION" = publish ] && [ "$REF" != refs/heads/main ]; then
+            echo "::error::Publish only from main (this run is on $REF)."; exit 1
+          fi
+          if [ "$ACTION" = install ] && ! printf '%s' "$SUBREDDIT" | grep -Eq '^(r/)?[A-Za-z0-9_]{3,21}$'; then
+            echo "::error::Not a subreddit name: $SUBREDDIT"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: devvit/.nvmrc
+          cache: npm
+          cache-dependency-path: devvit/package-lock.json
+
+      - run: npm ci # also applies patches/ (postinstall)
+
+      - name: Test
+        if: inputs.action == 'publish'
+        run: npm test # types, lint, unit tests, build
+
+      - name: Publish (files the new version for Reddit's review)
+        if: inputs.action == 'publish'
+        run: npx devvit publish
+
+      - name: Install the newest version
+        if: inputs.action == 'install'
+        env:
+          SUBREDDIT: ${{ inputs.subreddit }}
+        run: npx devvit install "$SUBREDDIT"

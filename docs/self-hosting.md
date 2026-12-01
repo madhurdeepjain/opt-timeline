@@ -65,4 +65,11 @@ Use the project's *publishable* key (`sb_publishable_…`): it ships in the brow
 
 ## Deploying changes
 
-CI (`.github/workflows/ci.yml`) only tests and builds; it never touches data or the schema. App changes go live with `npm run publish` from `devvit/` (or immediately in a playtest); the website redeploys from the repo.
+CI (`.github/workflows/ci.yml`) only tests and builds; it never touches data or the schema. The website redeploys from the repo.
+
+App changes: try them with `npm run playtest` (from `devvit/`, on the test subreddit), then release them with the **Release Reddit app** workflow (`.github/workflows/release-app.yml`), run by hand from the Actions tab:
+
+1. **publish** (from `main`): tests, builds, uploads a new version and files it for Reddit's review.
+2. After Reddit approves it, **install** with your subreddit's name: moves that subreddit to the newest version.
+
+It needs one repository secret, `DEVVIT_AUTH_TOKEN`: your Devvit login. After `npx devvit login` on your machine, copy it with `cat ~/.devvit/token | pbcopy` (macOS) and add it under Settings → Secrets and variables → Actions → New repository secret. It can publish and install your apps as you, so keep the repository's write access to people you trust. If the workflow later fails to authenticate (for example after `npx devvit logout`, or if Reddit expires the login), log in again and replace the secret. You can always do the same by hand: `npx devvit publish`, then `npx devvit install <subreddit>`.
