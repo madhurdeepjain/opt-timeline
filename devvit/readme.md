@@ -17,7 +17,7 @@ Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https:/
 
 1. Install the app on a subreddit you moderate. Each installation reads the megathreads for itself (once a day) and keeps its own numbers.
 2. Optional settings (from the app's directory, with the [Devvit CLI](https://developers.reddit.com/docs)):
-   - `npx devvit settings set homeSubreddit`: leave empty (the default) and every installation reads. Set it to one or more subreddit names, separated by commas, to limit reading to those, for example if the app is ever installed widely enough that repeating the read everywhere would be wasteful. Other installations then read nothing and their dashboard post points to the first name listed.
+   - `npx devvit settings set limitReadingTo`: leave it unset (the default) and every installation reads. Set it to one or more subreddit names, separated by commas, to limit reading to those, for example if the app is ever installed widely enough that repeating the read everywhere would be wasteful. Other installations then read nothing and their dashboard post points to the first name listed. `*` or `all` lifts the limit again.
    - `npx devvit settings set excludedComments`: links or ids of comments whose authors asked to be left out, separated by spaces or commas.
 3. That's all: a scheduled task runs every 5 minutes. Each run works for about 20 seconds and saves its progress, so a full read of every thread takes about an hour; the next read starts about 20 hours after the last one began. Between reads, runs just check that nothing is due.
 4. Use **Create dashboard post** (below) once the first read has finished.

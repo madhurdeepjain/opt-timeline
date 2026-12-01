@@ -20,10 +20,10 @@
   },
   "settings": {
     "global": {
-      "homeSubreddit": {
+      "limitReadingTo": {
         "type": "string",
-        "label": "Home subreddits (optional)",
-        "helpText": "Leave empty and every installation reads the megathreads and has its own numbers. Or list subreddit names (comma-separated) to limit reading to those; other installations then point to the first one."
+        "label": "Limit reading to (optional)",
+        "helpText": "Leave unset (or * / all) and every installation reads the megathreads and has its own numbers. Or list subreddit names, comma-separated, to limit reading to those; other installations then point to the first one."
       },
       "excludedComments": {
         "type": "string",

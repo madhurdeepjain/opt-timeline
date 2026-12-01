@@ -26,7 +26,7 @@ The app in `devvit/` reads the megathreads listed in `devvit/src/server/config.t
 3. Every installation reads the megathreads for itself and keeps its own numbers (each has its own storage and scheduler), so a playtest in your test subreddit and the published app in a public one both just work. To limit reading to some subreddits, for example if the app is ever installed widely, list them (the setting needs the app uploaded and installed once):
 
    ```bash
-   npx devvit settings set homeSubreddit   # optional: e.g. "my_public_sub, my_test_sub"; empty = every installation reads
+   npx devvit settings set limitReadingTo   # optional: e.g. "my_public_sub"; unset or * = every installation reads
    ```
 
    Unlisted installations then stay idle and their dashboard post points to the first name listed.

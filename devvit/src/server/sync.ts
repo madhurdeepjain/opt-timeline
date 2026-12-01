@@ -124,16 +124,19 @@ async function withLock(fn: () => Promise<string>): Promise<string> {
  * Which installations read the megathreads. Each installation has its own
  * Redis and scheduler, so every one that reads does the whole daily read for
  * itself, and its dashboard post shows its own numbers. The optional
- * `homeSubreddit` setting (one name or a list) limits reading to those
- * subreddits, in case the app is ever installed so widely that repeating the
- * read everywhere would be wasteful; left empty, every installation reads.
+ * `limitReadingTo` setting (one subreddit name or a comma-separated list)
+ * limits reading to those, in case the app is ever installed so widely that
+ * repeating the read everywhere would be wasteful. Unset, empty, `*` or `all`
+ * means every installation reads (the CLI can't store an empty value, so `*`
+ * is how to lift a limit). An empty list here means "no limit".
  */
 export async function homeSubreddits(): Promise<string[]> {
-  const raw = (await settings.get<string>('homeSubreddit')) ?? ''
-  return raw
+  const raw = (await settings.get<string>('limitReadingTo')) ?? ''
+  const names = raw
     .split(/[\s,]+/)
     .map(name => name.replace(/^\/?r\//i, '').toLowerCase())
     .filter(Boolean)
+  return names.some(n => n === '*' || n === 'all') ? [] : names
 }
 
 /** The first listed home subreddit, where other installations point people. */
@@ -146,7 +149,7 @@ export async function notHome(): Promise<string | undefined> {
   const homes = await homeSubreddits()
   if (!homes.length || homes.includes(context.subredditName.toLowerCase()))
     return undefined
-  return `This installation (r/${context.subredditName}) isn't listed in the homeSubreddit setting (${homes.map(h => `r/${h}`).join(', ')}); it doesn't read.`
+  return `This installation (r/${context.subredditName}) isn't listed in the limitReadingTo setting (${homes.map(h => `r/${h}`).join(', ')}); it doesn't read.`
 }
 
 // ── Reading one thread ────────────────────────────────────────────────────────
