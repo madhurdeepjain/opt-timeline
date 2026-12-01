@@ -2,7 +2,8 @@
  * Link to the live dashboard post on Reddit, once it's in a public subreddit
  * (e.g. 'https://www.reddit.com/r/<sub>/comments/<id>/'). Empty: no link.
  */
-export const LIVE_POST_URL = ''
+export const LIVE_POST_URL =
+  'https://www.reddit.com/r/opt_timeline/comments/1ya2zmg/how_long_is_opt_stem_opt_taking_right_now/'
 
 /** The site's data stopped updating when Reddit closed access; say so up front. */
 export default function ArchiveNotice() {

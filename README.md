@@ -2,7 +2,7 @@
 
 How long is OPT / STEM OPT taking right now? USCIS publishes a single slow-moving number. Meanwhile, thousands of applicants post their actual dates in Reddit megathreads. This repo reads those posts with a Reddit app, parses the free-form timelines, and turns them into live statistics, shown in a dashboard post on Reddit.
 
-**Archive (to 21 Oct 2026): [mdjain.com/opt-timeline](https://www.mdjain.com/opt-timeline)**
+**Live: [r/opt_timeline](https://www.reddit.com/r/opt_timeline/comments/1ya2zmg/how_long_is_opt_stem_opt_taking_right_now/)** · Archive (to 21 Oct 2026): [mdjain.com/opt-timeline](https://www.mdjain.com/opt-timeline)
 
 > Crowdsourced and self-reported. Not official USCIS data, not legal advice.
 
