@@ -80,7 +80,7 @@ async function route(
   writeJson<PartialJsonValue>('status' in rsp ? rsp.status : 200, rsp, rspMsg)
 }
 
-/** A moderator adds the dashboard post to the home subreddit (never automatic). */
+/** A moderator adds the dashboard post (never automatic), where the app reads. */
 async function createPost(): Promise<UiResponse> {
   if (await notHome()) {
     const home = await homeSubreddit()

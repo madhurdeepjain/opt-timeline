@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="384" viewBox="0 0 1920 384">
+  <!-- Community banner: an OPT timeline from filing to approval. Details stay in the
+       middle ~1200 px, which Reddit keeps on narrow screens. -->
+  <rect width="1920" height="384" fill="#23251d"/>
+  <!-- faint track across the full width -->
+  <rect x="0" y="189" width="1920" height="6" fill="#2c2e25"/>
+  <!-- the timeline: filed → biometrics → in review → approved -->
+  <rect x="510" y="187" width="900" height="10" rx="5" fill="#33342d"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" fill="#9b9c92" text-anchor="middle">
+    <circle cx="510" cy="192" r="22" fill="#4d4f46"/>
+    <text x="510" y="262">Filed</text>
+    <circle cx="810" cy="192" r="22" fill="#4d4f46"/>
+    <text x="810" y="262">Biometrics</text>
+    <circle cx="1110" cy="192" r="22" fill="#4d4f46"/>
+    <text x="1110" y="262">In review</text>
+  </g>
+  <!-- approved -->
+  <circle cx="1410" cy="192" r="42" fill="#f7a501"/>
+  <path d="M1388 194 L1404 210 L1434 177" fill="none" stroke="#23251d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1410" y="282" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" font-weight="bold" fill="#f7a501" text-anchor="middle">Approved</text>
+  <text x="960" y="112" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40" font-weight="bold" fill="#f0f0eb" text-anchor="middle">How long is OPT / STEM OPT taking right now?</text>
+</svg>

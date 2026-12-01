@@ -24,8 +24,8 @@ export default function PrivacyPage() {
       <List>
         <li>
           <strong>The Reddit app</strong> (<code>opt-timeline</code>), which runs on Reddit&rsquo;s Developer
-          Platform. It is installed on a subreddit run by the maintainer, reads a few public megathreads on r/f1visa
-          and r/USCIS, and shows current statistics in a post on that subreddit. Everything it collects stays on
+          Platform. It is installed on subreddits run by the maintainer, reads a few public megathreads on r/f1visa
+          and r/USCIS, and shows current statistics in a post there. Everything it collects stays on
           Reddit.
         </li>
         <li>

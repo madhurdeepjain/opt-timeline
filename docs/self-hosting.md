@@ -23,16 +23,16 @@ The app in `devvit/` reads the megathreads listed in `devvit/src/server/config.t
    npm run playtest     # if the CLI says the app doesn't exist yet, run `npx devvit upload` once first
    ```
 
-3. Name the home subreddit (the setting needs the app uploaded and installed once):
+3. Every installation reads the megathreads for itself and keeps its own numbers (each has its own storage and scheduler), so a playtest in your test subreddit and the published app in a public one both just work. To limit reading to some subreddits, for example if the app is ever installed widely, list them (the setting needs the app uploaded and installed once):
 
    ```bash
-   npx devvit settings set homeSubreddit   # your test (or home) subreddit's name
+   npx devvit settings set homeSubreddit   # optional: e.g. "my_public_sub, my_test_sub"; empty = every installation reads
    ```
 
-   Only the installation on `homeSubreddit` reads the megathreads; every installation has its own storage and scheduler, so any other one stays idle and its dashboard post points to the home subreddit.
+   Unlisted installations then stay idle and their dashboard post points to the first name listed.
 4. The scheduler runs every 5 minutes. Each run reads for about 20 seconds (Devvit documents a 30-second limit per request) and saves its progress, so a full read of every thread takes about an hour; a new read starts 20 hours after the last one began. Between reads, runs just check that nothing is due and stop.
-5. When the first read has finished ("Sync status" in the subreddit menu says so), use "Create dashboard post". Moderators of the home subreddit also get: run now, restart the read, and accept a big drop (a thread whose read comes back with far fewer timelines than last time keeps last time's unless told otherwise).
-6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default; reviews take a few business days). For people to see the post, the home subreddit has to be public.
+5. When the first read has finished ("Sync status" in the subreddit menu says so), use "Create dashboard post". Moderators also get: run now, restart the read, and accept a big drop (a thread whose read comes back with far fewer timelines than last time keeps last time's unless told otherwise).
+6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default; reviews take a few business days). For people to see the post, the subreddit has to be public.
 
 People who want to be left out without deleting their comment can be added to the `excludedComments` setting (links or ids, separated by spaces or commas). Keep that list out of the repository: it would point at them.
 

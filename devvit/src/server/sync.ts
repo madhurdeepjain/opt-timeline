@@ -121,26 +121,32 @@ async function withLock(fn: () => Promise<string>): Promise<string> {
 }
 
 /**
- * Only one installation reads the megathreads: each installation has its own
- * Redis and scheduler, so without this every subreddit that installed the app
- * would repeat the whole read. The `homeSubreddit` setting names the one that
- * does; its dashboard post is the one with data.
+ * Which installations read the megathreads. Each installation has its own
+ * Redis and scheduler, so every one that reads does the whole daily read for
+ * itself, and its dashboard post shows its own numbers. The optional
+ * `homeSubreddit` setting (one name or a list) limits reading to those
+ * subreddits, in case the app is ever installed so widely that repeating the
+ * read everywhere would be wasteful; left empty, every installation reads.
  */
-export async function homeSubreddit(): Promise<string | undefined> {
-  return (
-    (await settings.get<string>('homeSubreddit'))
-      ?.replace(/^r\//i, '')
-      .toLowerCase() || undefined
-  )
+export async function homeSubreddits(): Promise<string[]> {
+  const raw = (await settings.get<string>('homeSubreddit')) ?? ''
+  return raw
+    .split(/[\s,]+/)
+    .map(name => name.replace(/^\/?r\//i, '').toLowerCase())
+    .filter(Boolean)
 }
 
+/** The first listed home subreddit, where other installations point people. */
+export async function homeSubreddit(): Promise<string | undefined> {
+  return (await homeSubreddits())[0]
+}
+
+/** Why this installation doesn't read, or undefined if it does. */
 export async function notHome(): Promise<string | undefined> {
-  const home = await homeSubreddit()
-  if (!home)
-    return 'The homeSubreddit setting is not set; nothing runs until it is.'
-  if (context.subredditName.toLowerCase() !== home)
-    return `This installation (r/${context.subredditName}) isn't the home subreddit (r/${home}); it does nothing.`
-  return undefined
+  const homes = await homeSubreddits()
+  if (!homes.length || homes.includes(context.subredditName.toLowerCase()))
+    return undefined
+  return `This installation (r/${context.subredditName}) isn't listed in the homeSubreddit setting (${homes.map(h => `r/${h}`).join(', ')}); it doesn't read.`
 }
 
 // ── Reading one thread ────────────────────────────────────────────────────────

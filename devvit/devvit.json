@@ -22,8 +22,8 @@
     "global": {
       "homeSubreddit": {
         "type": "string",
-        "label": "Home subreddit",
-        "helpText": "The one installation that reads the megathreads (e.g. opt_timeline_dev); its dashboard post has the numbers. Other installations don't read."
+        "label": "Home subreddits (optional)",
+        "helpText": "Leave empty and every installation reads the megathreads and has its own numbers. Or list subreddit names (comma-separated) to limit reading to those; other installations then point to the first one."
       },
       "excludedComments": {
         "type": "string",
@@ -58,7 +58,7 @@
       },
       {
         "label": "[OPT Timeline] Create dashboard post",
-        "description": "Add a post that shows current OPT / STEM OPT wait times (home subreddit only).",
+        "description": "Add a post that shows current OPT / STEM OPT wait times.",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/create-post"

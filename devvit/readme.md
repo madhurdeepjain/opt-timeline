@@ -1,11 +1,11 @@
 # OPT Timeline (Devvit app)
 
-International students post their OPT / STEM OPT work-permit timelines (date filed, biometrics, approval, card received, …) in long-running megathreads on r/f1visa and r/USCIS. This app reads those megathreads, extracts the dates, and shows how long cases are taking right now in a dashboard post on its home subreddit, with a "where are you" comparison for your own case. Free, non-commercial and open source ([repository](https://github.com/madhurdeepjain/opt-timeline)).
+International students post their OPT / STEM OPT work-permit timelines (date filed, biometrics, approval, card received, …) in long-running megathreads on r/f1visa and r/USCIS. This app reads those megathreads, extracts the dates, and shows how long cases are taking right now in a dashboard post on the subreddit it's installed on, with a "where are you" comparison for your own case. Free, non-commercial and open source ([repository](https://github.com/madhurdeepjain/opt-timeline)).
 
 ## What it does
 
 - **Everything stays on Reddit.** The app makes no requests outside Reddit (`http` is disabled in `devvit.json`). What it collects is kept in its own Redis storage on the Developer Platform.
-- **Read-only on Reddit.** It never comments, votes, messages or moderates. The only thing it ever posts is the dashboard post, and only when a moderator of its home subreddit asks for it from the subreddit menu.
+- **Read-only on Reddit.** It never comments, votes, messages or moderates. The only thing it ever posts is the dashboard post, and only when a moderator asks for it from the subreddit menu.
 - **Reads other subreddits.** It is installed on one subreddit run by the maintainer and, from there, reads the public top-level comments of a fixed list of megathreads on r/f1visa and r/USCIS (listed in `src/server/config.ts`). It reads nothing else: no replies, profiles or post histories.
 - **Keeps no text.** Comment text is parsed and discarded; only the extracted dates and fields are kept, plus a hash of the text to notice edits. Author account ids are used only to merge a person's follow-up posts ("approved today!") into one record.
 - **Shows only aggregates.** The dashboard post shows median waits and case counts, never comments, links or usernames. A filing date typed into it stays in the visitor's browser.
@@ -15,16 +15,16 @@ Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https:/
 
 ## Setting it up
 
-1. Install the app on a subreddit you moderate. This is its **home subreddit**: the one installation that reads the megathreads, and the one whose dashboard post has numbers.
-2. Set the app's settings (from the app's directory, with the [Devvit CLI](https://developers.reddit.com/docs)):
-   - `npx devvit settings set homeSubreddit`: that subreddit's name. Other installations don't read anything, so the megathreads are only read once; their dashboard post says where the numbers are.
-   - `npx devvit settings set excludedComments` (optional): links or ids of comments whose authors asked to be left out, separated by spaces or commas.
+1. Install the app on a subreddit you moderate. Each installation reads the megathreads for itself (once a day) and keeps its own numbers.
+2. Optional settings (from the app's directory, with the [Devvit CLI](https://developers.reddit.com/docs)):
+   - `npx devvit settings set homeSubreddit`: leave empty (the default) and every installation reads. Set it to one or more subreddit names, separated by commas, to limit reading to those, for example if the app is ever installed widely enough that repeating the read everywhere would be wasteful. Other installations then read nothing and their dashboard post points to the first name listed.
+   - `npx devvit settings set excludedComments`: links or ids of comments whose authors asked to be left out, separated by spaces or commas.
 3. That's all: a scheduled task runs every 5 minutes. Each run works for about 20 seconds and saves its progress, so a full read of every thread takes about an hour; the next read starts about 20 hours after the last one began. Between reads, runs just check that nothing is due.
 4. Use **Create dashboard post** (below) once the first read has finished.
 
 ## Using it
 
-Moderators of the home subreddit see these items in the subreddit's menu:
+Moderators see these items in the subreddit's menu:
 
 - **[OPT Timeline] Sync status**: how far the current read of each thread has got, and when the last one finished.
 - **[OPT Timeline] Run sync now**: do a run immediately instead of waiting for the next scheduled one.
