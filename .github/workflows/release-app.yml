@@ -80,6 +80,10 @@ jobs:
         if: inputs.action == 'publish'
         run: npx devvit publish
 
+      - name: Build
+        if: inputs.action == 'install'
+        run: npm run build # the CLI checks devvit.json's files exist even to install
+
       - name: Install the newest version
         if: inputs.action == 'install'
         env:

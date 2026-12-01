@@ -35,7 +35,7 @@ body {
 main {
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 12px 16px;
 }
 h1 {
   margin: 0;
@@ -48,7 +48,7 @@ h2 {
   color: var(--ink);
 }
 .sub {
-  margin: 4px 0 12px;
+  margin: 2px 0 8px;
   color: var(--mute);
   font-size: 12px;
 }
@@ -59,6 +59,7 @@ h2 {
 }
 button {
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
   border: 1px solid var(--hairline);
   background: var(--card);
@@ -82,7 +83,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--hairline);
 }
 th {
@@ -99,13 +100,14 @@ td.median {
 }
 .ci {
   display: block;
+  white-space: nowrap;
   font-weight: 400;
   font-size: 12px;
   color: var(--mute);
 }
 .you {
-  margin-top: 14px;
-  padding: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: 8px;
@@ -132,11 +134,11 @@ select {
   padding: 4px 6px;
 }
 .position {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--ink);
 }
 footer {
-  margin-top: 14px;
+  margin-top: 10px;
   font-size: 12px;
   color: var(--mute);
   display: flex;
@@ -146,4 +148,35 @@ footer {
 }
 footer p {
   margin: 0;
+}
+/* Phones: the post is at most 512 px tall, so tighten until it fits without scrolling. */
+@media (max-width: 480px) {
+  body {
+    font-size: 13px;
+  }
+  main {
+    padding: 10px 12px;
+  }
+  h1 {
+    font-size: 16px;
+  }
+  th,
+  td {
+    padding: 4px 8px;
+  }
+  .ci {
+    font-size: 11px;
+  }
+  .you {
+    padding: 8px 10px;
+  }
+  .you h2 {
+    margin-bottom: 4px;
+  }
+  .row {
+    gap: 8px;
+  }
+  footer {
+    font-size: 11px;
+  }
 }

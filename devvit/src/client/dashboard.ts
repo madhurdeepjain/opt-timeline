@@ -6,7 +6,8 @@ import {navigateTo} from '@devvit/web/client'
 import {Endpoint, type StatsRsp, type WaitGroup} from '../shared/api.ts'
 import {pctWithin, quantileCI} from '../shared/wait-stats.ts'
 
-const FULL_DASHBOARD = 'https://www.mdjain.com/opt-timeline'
+/** The website: an archive of the earlier data, to 21 October 2026. */
+const ARCHIVE_URL = 'https://www.mdjain.com/opt-timeline'
 const KIND_LABELS: Record<WaitGroup['kind'], string> = {
   standard: 'Standard',
   premium: 'Premium from the start',
@@ -125,6 +126,6 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
 $<HTMLInputElement>('filed').addEventListener('input', renderPosition)
 $<HTMLSelectElement>('kind').addEventListener('change', renderPosition)
 $<HTMLButtonElement>('full').addEventListener('click', () =>
-  navigateTo(FULL_DASHBOARD),
+  navigateTo(ARCHIVE_URL),
 )
 void load()
