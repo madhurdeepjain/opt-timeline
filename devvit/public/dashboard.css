@@ -76,7 +76,9 @@ button {
 }
 table {
   width: 100%;
-  border-collapse: collapse;
+  /* separate, not collapse: a collapsed table ignores border-radius */
+  border-collapse: separate;
+  border-spacing: 0;
   background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: 8px;
@@ -94,6 +96,12 @@ th {
 }
 tr:last-child td {
   border-bottom: none;
+}
+/* Cases: numbers line up on the right */
+th:last-child,
+td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 td.median {
   color: var(--ink);
@@ -142,6 +150,7 @@ select {
   border: 1px solid var(--hairline);
   border-radius: 6px;
   padding: 4px 6px;
+  height: 2.1em; /* the date field's own height, so the two line up */
 }
 .position {
   margin: 8px 0 0;

@@ -19,10 +19,19 @@ const ROW_LABELS: Record<WaitGroup['kind'], string> = {
   upgraded: 'After upgrading to premium',
 }
 
+const TYPE_LABELS: Record<WaitGroup['type'], string> = {
+  OPT: 'initial OPT',
+  STEM: 'STEM OPT',
+}
+
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 let stats: StatsRsp | undefined
+/** Shown under the title instead of the counts when there are no numbers to show. */
+let notice = 'Loading…'
 let type: WaitGroup['type'] = 'OPT'
+
+const KINDS = ['standard', 'premium', 'upgraded'] as const
 
 function group(kind: WaitGroup['kind']): number[] {
   return (
@@ -41,7 +50,7 @@ function renderTable(): void {
   const body = $<HTMLTableElement>('waits')
     .tBodies[0] as HTMLTableSectionElement
   body.replaceChildren()
-  for (const kind of ['standard', 'premium', 'upgraded'] as const) {
+  for (const kind of KINDS) {
     const waits = group(kind)
     const median = quantileCI(waits, 0.5)
     const tr = document.createElement('tr')
@@ -131,9 +140,22 @@ function renderPosition(): void {
     : `${waited} ${pct}% of ${waits.length} recent comparable cases took ${days} days or less; half took ${median.value} or less.`
 }
 
+/** The selected type's case count, so it adds up to the table's Cases column. */
+function renderSub(): void {
+  const sub = $<HTMLParagraphElement>('sub')
+  if (!stats || notice) {
+    sub.textContent = notice
+    return
+  }
+  const n = KINDS.reduce((sum, kind) => sum + group(kind).length, 0)
+  const updated = stats.readAt ? updatedET(stats.readAt) : 'not yet'
+  sub.textContent = `${n} ${TYPE_LABELS[type]} cases approved in the last ${stats.windowDays} days. Updated ${updated}.`
+}
+
 function render(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
     b.setAttribute('aria-selected', String(b.dataset.type === type))
+  renderSub()
   renderTable()
   renderPace()
   renderPosition()
@@ -150,20 +172,18 @@ function updatedET(iso: string): string {
 }
 
 async function load(): Promise<void> {
-  const sub = $<HTMLParagraphElement>('sub')
   try {
     const rsp = await fetch(`/${Endpoint.GetStats}`)
     if (!rsp.ok) throw Error(`HTTP ${rsp.status}`)
     stats = (await rsp.json()) as StatsRsp
-    const updated = stats.readAt ? updatedET(stats.readAt) : 'not yet'
-    sub.textContent =
+    notice =
       stats.home !== undefined
         ? `The live numbers are in the dashboard post in r/${stats.home || 'the app’s home subreddit'}.`
         : stats.recent > 0
-          ? `${stats.recent} cases approved in the last ${stats.windowDays} days, as reported in the megathreads. Updated ${updated}.`
+          ? ''
           : 'No data yet: the first read of the megathreads hasn’t finished.'
   } catch {
-    sub.textContent = 'Couldn’t load the numbers right now. Try again later.'
+    notice = 'Couldn’t load the numbers right now. Try again later.'
   }
   render()
 }
