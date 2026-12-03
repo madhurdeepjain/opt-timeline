@@ -87,7 +87,9 @@ Reddit closed its public Data API to new requests (Nov 2025) and since ~Oct 2026
 
 `globals.css` defines CSS custom properties (`--canvas`, `--ink`, `--body`, `--hairline`, etc.) for light and dark themes. Style is PostHog-inspired: warm cream canvas, olive ink, single yellow accent (`--primary`), IBM Plex Sans, hairline borders, no drop shadows. Use these CSS vars (e.g. `style={{ color: 'var(--ink)' }}`) rather than hard-coded hex values. Tailwind utility classes handle spacing/layout; color almost always goes through the CSS vars. `components/legal-page.tsx` is the shell for `/privacy` and `/terms`.
 
-### Adding a new Reddit thread
+### Adding (or replacing) a Reddit thread
 
-1. Add an entry to `THREADS` in `devvit/src/server/config.ts`
-2. Only if the archive website should list it: a matching `ThreadOption` in `THREAD_OPTIONS` in `dashboard/src/lib/types.ts` (and its `id` in `DEFAULT_THREADS` to select it by default)
+The app reads only the current megathreads (since Dec 2026: r/f1visa Spring/Summer 2026 and r/USCIS 2026); the post's numbers use approvals from the last 60 days, so older threads add almost nothing.
+
+1. Add an entry to `THREADS` in `devvit/src/server/config.ts`. A thread it replaces moves to `RETIRED_THREADS`, whose stored data the next read deletes.
+2. A matching `ThreadOption` in `THREAD_OPTIONS` in `dashboard/src/lib/types.ts` (the notice takes its label and link from there), and its `id` in `APP_THREAD_IDS` in `dashboard/src/components/archive-notice.tsx`, which names the app's threads. Add it to `DEFAULT_THREADS` only if the archive itself has data from it.

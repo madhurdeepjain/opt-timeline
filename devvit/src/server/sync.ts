@@ -27,6 +27,7 @@ import {
   LOOKUP_CONCURRENCY,
   READ_PASSES,
   REDIS_TTL_SECONDS,
+  RETIRED_THREADS,
   RUN_BUDGET_MS,
   THREADS,
 } from './config.ts'
@@ -481,6 +482,19 @@ async function finishThread(t: T3, subreddit: string): Promise<void> {
 // ── The cycle ─────────────────────────────────────────────────────────────────
 
 async function startCycle(now: Date, force = false): Promise<void> {
+  // Threads no longer read: drop everything kept for them (records, edit
+  // fingerprints, deleted ids, read progress).
+  for (const t of RETIRED_THREADS)
+    await redis.del(
+      K.thread(t),
+      K.ids(t),
+      K.seen(t),
+      K.next(t),
+      K.posts(t),
+      K.knownNext(t),
+      K.known(t),
+      K.gone(t),
+    )
   for (const {postId} of THREADS) {
     await redis.del(
       K.thread(postId),

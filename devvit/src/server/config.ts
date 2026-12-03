@@ -1,15 +1,24 @@
 import type {T3} from '@devvit/web/shared'
 
 /**
- * The megathreads the app reads. To add one, append it here and add a matching
- * entry to THREAD_OPTIONS in dashboard/src/lib/types.ts.
+ * The megathreads the app reads: only the current ones, where new timelines
+ * are posted (the post's numbers use approvals from the last 60 days). To
+ * change them, see "Adding a new Reddit thread" in CLAUDE.md; the website's
+ * notice lists them too (APP_THREAD_IDS in dashboard/src/components/archive-notice.tsx).
  */
 export const THREADS: readonly {postId: T3; subreddit: string}[] = [
-  {postId: 't3_1r6p9k0', subreddit: 'f1visa'}, // 2026 OPT and STEM OPT Processing Timeline
-  {postId: 't3_1qz1n7j', subreddit: 'USCIS'},
-  {postId: 't3_1i6230k', subreddit: 'USCIS'},
-  {postId: 't3_1m84yfm', subreddit: 'USCIS'},
-  {postId: 't3_1of7n45', subreddit: 'f1visa'},
+  {postId: 't3_1r6p9k0', subreddit: 'f1visa'}, // Spring/Summer 2026
+  {postId: 't3_1qz1n7j', subreddit: 'USCIS'}, // 2026
+]
+
+/**
+ * Threads the app used to read. The next read deletes what it kept from them
+ * (sync.ts startCycle), so nothing lingers until it would expire.
+ */
+export const RETIRED_THREADS: readonly T3[] = [
+  't3_1i6230k', // r/USCIS 2025
+  't3_1m84yfm', // r/USCIS 2025 (continued)
+  't3_1of7n45', // r/f1visa Fall 2025
 ]
 
 /**

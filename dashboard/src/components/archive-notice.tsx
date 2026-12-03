@@ -1,9 +1,17 @@
+import { THREAD_OPTIONS } from '@/lib/types'
+
 /**
  * Link to the live dashboard post on Reddit, once it's in a public subreddit
  * (e.g. 'https://www.reddit.com/r/<sub>/comments/<id>/'). Empty: no link.
  */
 export const LIVE_POST_URL =
   'https://www.reddit.com/r/opt_timeline/comments/1ya2zmg/how_long_is_opt_stem_opt_taking_right_now/'
+
+/** The megathreads the Reddit app reads: keep in sync with THREADS in devvit/src/server/config.ts. */
+const APP_THREAD_IDS = ['1r6p9k0', '1qz1n7j']
+const APP_THREADS = THREAD_OPTIONS.filter((t) => APP_THREAD_IDS.includes(t.id))
+
+const linkStyle = { color: 'var(--ink)' }
 
 /** The site's data stopped updating when Reddit closed access; say so up front. */
 export default function ArchiveNotice() {
@@ -19,10 +27,20 @@ export default function ArchiveNotice() {
         {LIVE_POST_URL ? (
           <>
             Current numbers are in the{' '}
-            <a href={LIVE_POST_URL} className="underline" style={{ color: 'var(--ink)' }} target="_blank" rel="noreferrer">
+            <a href={LIVE_POST_URL} className="underline" style={linkStyle} target="_blank" rel="noreferrer">
               OPT Timeline post on Reddit
             </a>
-            .
+            , which reads{' '}
+            {APP_THREADS.map((t, i) => (
+              <span key={t.id}>
+                {i > 0 && ' and '}
+                the{' '}
+                <a href={t.url} className="underline" style={linkStyle} target="_blank" rel="noreferrer">
+                  r/{t.subreddit} {t.label} megathread
+                </a>
+              </span>
+            ))}{' '}
+            every day.
           </>
         ) : (
           'Current numbers will be in a post on Reddit.'

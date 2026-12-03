@@ -38,7 +38,8 @@ export default function PrivacyPage() {
       <H2>1. Data the Reddit app reads</H2>
       <p>
         The app reads only the public, top-level comments in a fixed list of OPT / STEM OPT timeline megathreads,
-        where students share their own application timelines. It does not read other posts, replies, private
+        where students share their own application timelines (currently the r/f1visa Spring/Summer 2026 and r/USCIS
+        2026 megathreads, also named on the website&rsquo;s front page). It does not read other posts, replies, private
         messages, user profiles or post histories, and it never posts, comments, votes, messages or moderates.
       </p>
       <p>From each timeline comment, the app extracts:</p>

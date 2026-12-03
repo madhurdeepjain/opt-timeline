@@ -60,8 +60,10 @@ Use the project's *publishable* key (`sb_publishable_…`): it ships in the brow
 
 ## Adding a thread
 
-1. Add it to `THREADS` in `devvit/src/server/config.ts` (post ID and subreddit).
-2. If the website should list it too, add a matching entry to `THREAD_OPTIONS` in `dashboard/src/lib/types.ts` (and its `id` to `DEFAULT_THREADS` to select it by default).
+The app reads only the current megathreads: its numbers use approvals from the last 60 days, which are posted in the current threads.
+
+1. Add it to `THREADS` in `devvit/src/server/config.ts` (post ID and subreddit). A thread it replaces moves to `RETIRED_THREADS` in the same file; the next read deletes what the app kept from it.
+2. The website's notice names the app's threads: add a matching entry to `THREAD_OPTIONS` in `dashboard/src/lib/types.ts` and its ID to `APP_THREAD_IDS` in `dashboard/src/components/archive-notice.tsx`.
 
 ## Deploying changes
 
