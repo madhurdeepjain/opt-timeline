@@ -72,4 +72,11 @@ App changes: try them with `npm run playtest` (from `devvit/`, on the test subre
 1. **publish** (from `main`): tests, builds, uploads a new version and files it for Reddit's review.
 2. After Reddit approves it, **install** with your subreddit's name: moves that subreddit to the newest version.
 
-It needs one repository secret, `DEVVIT_AUTH_TOKEN`: your Devvit login. After `npx devvit login` on your machine, copy it with `cat ~/.devvit/token | pbcopy` (macOS) and add it under Settings → Secrets and variables → Actions → New repository secret. It can publish and install your apps as you, so keep the repository's write access to people you trust. If the workflow later fails to authenticate (for example after `npx devvit logout`, or if Reddit expires the login), log in again and replace the secret. You can always do the same by hand: `npx devvit publish`, then `npx devvit install <subreddit>`.
+It needs one repository secret, `DEVVIT_AUTH_TOKEN`: your Devvit login, the contents of `~/.devvit/token` after `npx devvit login`. The login renews itself with a refresh token that is replaced on every renewal, so a copy goes stale as soon as your own CLI renews it (any `devvit` command after its short-lived access token has expired). So copy it again right before each run, with the [GitHub CLI](https://cli.github.com) (it reads the file without printing it):
+
+```bash
+npx devvit whoami                                    # renews the login if needed
+gh secret set DEVVIT_AUTH_TOKEN < ~/.devvit/token
+```
+
+(or paste it under Settings → Secrets and variables → Actions). The workflow checks the login first and stops with a message if Reddit no longer accepts it. If the workflow had to renew the login itself, your own copy is the stale one afterwards: run `npx devvit login` again. The secret can publish and install your apps as you, so keep the repository's write access to people you trust. You can always do the same by hand: `npx devvit publish`, then `npx devvit install <subreddit>`.

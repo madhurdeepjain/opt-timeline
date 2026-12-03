@@ -8,8 +8,10 @@ name: Release Reddit app
 #   install  once Reddit has approved it, moves a subreddit to the newest version.
 #
 # Needs the repository secret DEVVIT_AUTH_TOKEN: the contents of ~/.devvit/token
-# after `npx devvit login` (see docs/self-hosting.md). The app's settings live on
-# Reddit, so no other secret is needed.
+# after `npx devvit login` (see docs/self-hosting.md). Copy it again right before
+# a run: each renewal of the login replaces its refresh token, so a copy goes
+# stale once your own CLI renews it. The app's settings live on Reddit, so no
+# other secret is needed.
 on:
   workflow_dispatch:
     inputs:
@@ -33,11 +35,12 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # A rejected login makes the CLI wait for a browser that never comes.
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: devvit
     env:
-      DEVVIT_AUTH_TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
       # Publish uploads a source zip for review (it respects the root .gitignore,
       # and a CI checkout holds no local files); this answers the CLI's prompt.
       DEVVIT_ALLOW_SOURCE_UPLOAD: '1'
@@ -46,6 +49,7 @@ jobs:
       - name: Check inputs
         working-directory: .
         env:
+          DEVVIT_AUTH_TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
           ACTION: ${{ inputs.action }}
           SUBREDDIT: ${{ inputs.subreddit }}
           REF: ${{ github.ref }}
@@ -71,6 +75,20 @@ jobs:
           cache-dependency-path: devvit/package-lock.json
 
       - run: npm ci # also applies patches/ (postinstall)
+
+      # The login goes in the CLI's token file, not the DEVVIT_AUTH_TOKEN variable
+      # (which the CLI would read first), so a token renewed by one step is what
+      # the next steps use. whoami renews it if needed and never prompts.
+      - name: Check the Devvit login
+        env:
+          TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
+        run: |
+          mkdir -p ~/.devvit
+          (umask 077 && printf '%s' "$TOKEN" > ~/.devvit/token)
+          if ! timeout 60 npx devvit whoami > /dev/null 2>&1 < /dev/null; then
+            echo "::error::The Devvit login in the DEVVIT_AUTH_TOKEN secret is no longer accepted. On your machine run any devvit command (or npx devvit login), then copy it again: gh secret set DEVVIT_AUTH_TOKEN < ~/.devvit/token"
+            exit 1
+          fi
 
       - name: Test
         if: inputs.action == 'publish'
