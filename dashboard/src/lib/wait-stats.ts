@@ -28,6 +28,7 @@ export interface QuantileEstimate {
 export interface WaitRecord {
   premium_processing: boolean | null
   pp_upgraded: boolean | null
+  pp_upgrade_date: string | null
   date_approved: string | null
   days_to_approval: number | null
 }
@@ -77,6 +78,28 @@ export function sortedWaits(records: WaitRecord[]): number[] {
 }
 
 export type ProcessingKind = 'premium' | 'upgraded' | 'standard' | 'unknown'
+
+/**
+ * Days from the start of a case's own clock to approval: from filing, except a
+ * case upgraded to premium later, which counts from the upgrade (what someone
+ * deciding whether to upgrade needs; from filing it mostly measures when people
+ * chose to upgrade). Null when an upgraded case doesn't say when it upgraded.
+ * Use it where processing kinds are shown apart; pooled views count from filing.
+ */
+export function ownClockWait(r: WaitRecord): number | null {
+  if (processingKind(r) !== 'upgraded') return isWait(r.days_to_approval) ? r.days_to_approval : null
+  if (!r.pp_upgrade_date || !r.date_approved) return null
+  const days = Math.round((Date.parse(r.date_approved + 'T12:00:00Z') - Date.parse(r.pp_upgrade_date + 'T12:00:00Z')) / 86_400_000)
+  return isWait(days) ? days : null
+}
+
+/** ownClockWait of each record that has one, ascending. */
+export function sortedOwnClockWaits(records: WaitRecord[]): number[] {
+  return records
+    .map(ownClockWait)
+    .filter(isWait)
+    .sort((a, b) => a - b)
+}
 
 /** Premium from the start vs upgraded later vs standard: three different clocks. */
 export function processingKind(r: Pick<WaitRecord, 'premium_processing' | 'pp_upgraded'>): ProcessingKind {

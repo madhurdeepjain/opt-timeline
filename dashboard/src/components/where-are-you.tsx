@@ -6,7 +6,7 @@ import {
   LineChart, Line, CartesianGrid, Legend,
 } from 'recharts'
 import type { TimelineRecord, QuantileEstimate } from '@/lib/types'
-import { buildWaitCurve, waitCurveMaxDay, recentApprovals, sortedWaits, quantileCI, processingKind, MIN_N } from '@/lib/data'
+import { buildWaitCurve, waitCurveMaxDay, recentApprovals, sortedWaits, sortedOwnClockWaits, ownClockWait, quantileCI, processingKind, MIN_N } from '@/lib/data'
 import { WAIT_WINDOWS } from '@/lib/types'
 import { daysBetween, formatShortDate, localToday } from '@/lib/utils'
 
@@ -21,7 +21,7 @@ function loadJourneyDates(): { applied: string | null; approved: string | null }
   } catch { return { applied: null, approved: null } }
 }
 
-function loadPrefs(): { tab?: string; appliedDate?: string; typeFilter?: string | null; premiumFilter?: string | null } {
+function loadPrefs(): { tab?: string; appliedDate?: string; upgradedDate?: string; typeFilter?: string | null; premiumFilter?: string | null } {
   if (typeof window === 'undefined') return {}
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')
@@ -95,6 +95,8 @@ export default function WhereAreYouCard({
   const today = localToday()
   const [tab, setTab] = useState<'position' | 'curve'>(() => (loadPrefs().tab as 'position' | 'curve') ?? 'position')
   const [appliedDate, setAppliedDate] = useState<string>(() => loadPrefs().appliedDate ?? '')
+  // Upgraded cases are compared from the upgrade, so that date is asked for instead.
+  const [upgradedDate, setUpgradedDate] = useState<string>(() => loadPrefs().upgradedDate ?? '')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>(() => (loadPrefs().typeFilter as TypeFilter) ?? null)
   const [premiumFilter, setPremiumFilter] = useState<PremiumFilter>(() => (loadPrefs().premiumFilter as PremiumFilter) ?? null)
   const [journeyDates, setJourneyDates] = useState(loadJourneyDates)
@@ -102,8 +104,8 @@ export default function WhereAreYouCard({
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ tab, appliedDate, typeFilter, premiumFilter }))
-  }, [tab, appliedDate, typeFilter, premiumFilter])
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ tab, appliedDate, upgradedDate, typeFilter, premiumFilter }))
+  }, [tab, appliedDate, upgradedDate, typeFilter, premiumFilter])
 
   // Broadcast type/premium changes to main filters (skip initial mount)
   useEffect(() => {
@@ -147,7 +149,10 @@ export default function WhereAreYouCard({
   // Everything below describes cases approved recently, not everyone who applied:
   // wait times are only known once someone reports their approval.
   const recent = useMemo(() => recentApprovals(cohort, waitWindow, asOf), [cohort, waitWindow, asOf])
-  const waits = useMemo(() => sortedWaits(recent), [recent])
+  // Upgraded cases count from the upgrade (ownClockWait); everything else from filing.
+  const upgradedMode = premiumFilter === 'upgraded'
+  const fromDate = upgradedMode ? upgradedDate : appliedDate
+  const waits = useMemo(() => (upgradedMode ? sortedOwnClockWaits(recent) : sortedWaits(recent)), [upgradedMode, recent])
   const maxDay = waitCurveMaxDay(waits)
   const enough = waits.length >= MIN_N
   const curve = useMemo(() => (enough ? buildWaitCurve(waits, maxDay) : []), [enough, waits, maxDay])
@@ -163,7 +168,8 @@ export default function WhereAreYouCard({
     const out: Record<'standard' | 'premium' | 'upgraded', number[]> = { standard: [], premium: [], upgraded: [] }
     for (const r of typeRecent) {
       const k = processingKind(r)
-      if (k !== 'unknown') out[k].push(r.days_to_approval as number)
+      const w = ownClockWait(r)
+      if (k !== 'unknown' && w !== null) out[k].push(w)
     }
     for (const k of Object.keys(out) as (keyof typeof out)[]) out[k].sort((a, b) => a - b)
     return out
@@ -186,8 +192,8 @@ export default function WhereAreYouCard({
   }, [compareEnough, typeWaits, compareMax, byKind])
 
   // Already approved (per the journey tracker, same applied date): the wait is final.
-  const approvedOn = appliedDate && journeyDates.approved && journeyDates.applied === appliedDate ? journeyDates.approved : null
-  const waitDays = appliedDate ? Math.max(0, daysBetween(appliedDate, approvedOn ?? today)) : null
+  const approvedOn = !upgradedMode && appliedDate && journeyDates.approved && journeyDates.applied === appliedDate ? journeyDates.approved : null
+  const waitDays = fromDate ? Math.max(0, daysBetween(fromDate, approvedOn ?? today)) : null
   // Of the comparison cases: share approved by the user's day, and share that waited longer.
   const pctDone = waitDays != null && enough
     ? Math.round((waits.filter((d) => d <= waitDays).length / waits.length) * 100)
@@ -266,13 +272,13 @@ export default function WhereAreYouCard({
         {/* Applied date */}
         <div className="flex items-center gap-2">
           <label className="text-[12px] whitespace-nowrap" style={{ color: 'var(--mute)' }}>
-            Applied:
+            {upgradedMode ? 'Upgraded:' : 'Applied:'}
           </label>
           <input
             type="date"
-            value={appliedDate}
+            value={fromDate}
             max={today}
-            onChange={(e) => setAppliedDate(e.target.value)}
+            onChange={(e) => (upgradedMode ? setUpgradedDate : setAppliedDate)(e.target.value)}
             className="text-xs px-2 py-1 rounded border outline-none"
             style={{ backgroundColor: 'var(--surface-soft)', borderColor: 'var(--hairline)', color: 'var(--ink)' }}
           />
@@ -343,7 +349,7 @@ export default function WhereAreYouCard({
             </>
           ) : (
             <>
-              <SummaryBox value={`Day ${waitDays}`} sub={`waiting since ${formatShortDate(appliedDate)}`} />
+              <SummaryBox value={`Day ${waitDays}`} sub={`${upgradedMode ? 'upgraded' : 'waiting since'} ${formatShortDate(fromDate)}`} />
               <SummaryBox value={`${pctDone}%`} sub={`of these cases were approved by day ${waitDays}`} />
               {p75 && daysToP75 != null && daysToP75 <= 0 ? (
                 <SummaryBox value={`Past ${p75.value} days`} sub="longer than 3 in 4 of these cases waited" accent />
@@ -452,12 +458,12 @@ export default function WhereAreYouCard({
               <Line type="monotone" dataKey="All" stroke="var(--ink)" strokeWidth={2} dot={false} activeDot={{ r: 3 }} />
               {byKind.standard.length >= MIN_N && <Line type="monotone" dataKey="Standard" stroke="#9b9c92" strokeWidth={premiumFilter === 'standard' ? 3 : 1.5} strokeDasharray="4 2" dot={false} activeDot={{ r: 3 }} />}
               {byKind.premium.length >= MIN_N && <Line type="monotone" dataKey="Premium" stroke="#f7a501" strokeWidth={premiumFilter === 'premium' ? 3 : 1.5} dot={false} activeDot={{ r: 3 }} />}
-              {byKind.upgraded.length >= MIN_N && <Line type="monotone" dataKey="Upgraded" stroke="#5b9bd5" strokeWidth={premiumFilter === 'upgraded' ? 3 : 1.5} dot={false} activeDot={{ r: 3 }} />}
+              {byKind.upgraded.length >= MIN_N && <Line type="monotone" dataKey="Upgraded" name="Upgraded (from the upgrade)" stroke="#5b9bd5" strokeWidth={premiumFilter === 'upgraded' ? 3 : 1.5} dot={false} activeDot={{ r: 3 }} />}
               {waitDays != null && <ReferenceLine x={Math.min(Math.max(waitDays, 1), compareMax)} stroke="var(--ink)" strokeWidth={1.5} strokeDasharray="3 3" opacity={0.5} />}
             </LineChart>
           </ResponsiveContainer>
           <p className="text-[11px]" style={{ color: 'var(--mute)' }}>
-            Share approved within each number of days, by how the case was processed. Premium means premium from the start; upgraded cases count from their original filing date. Groups with fewer than {MIN_N} cases are hidden.
+            Share approved within each number of days, by how the case was processed. Premium means premium from the start; upgraded cases count from the day they upgraded (those that don&apos;t say when are left out). Groups with fewer than {MIN_N} cases are hidden.
           </p>
         </>
       )}

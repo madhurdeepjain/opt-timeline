@@ -38,7 +38,7 @@ If someone deletes their comment or account, the app drops every record built fr
 
 A wait time is only known once someone reports their approval, so every wait statistic describes **cases approved in a recent window** (60 days by default; you can change it). This is also how USCIS reports its own processing times. Pending cases can't simply be added in: people tend to come back and post when they're approved and go quiet while they wait, so a silent "pending" post isn't evidence of still waiting.
 
-Medians come with a 95% confidence interval and the number of cases behind them. Anything computed from fewer than 20 cases, or with fewer than 5 cases beyond a percentile, isn't shown. "Premium" means premium processing from the start; cases upgraded later are counted separately, from their original filing date.
+Medians come with a 95% confidence interval and the number of cases behind them. Anything computed from fewer than 20 cases, or with fewer than 5 cases beyond a percentile, isn't shown. "Premium" means premium processing from the start; cases upgraded later are counted separately, from the day they upgraded (that's what someone deciding whether to upgrade needs; from filing, it would mostly measure when people chose to upgrade). Upgraded cases that don't say when are left out of that figure.
 
 ## Layout
 

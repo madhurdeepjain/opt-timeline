@@ -13,6 +13,11 @@ const KIND_LABELS: Record<WaitGroup['kind'], string> = {
   premium: 'Premium from the start',
   upgraded: 'Upgraded to premium',
 }
+/** The table's row labels: an upgraded case's wait counts from the upgrade. */
+const ROW_LABELS: Record<WaitGroup['kind'], string> = {
+  ...KIND_LABELS,
+  upgraded: 'After upgrading to premium',
+}
 
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
@@ -40,13 +45,13 @@ function renderTable(): void {
     const waits = group(kind)
     const median = quantileCI(waits, 0.5)
     const tr = document.createElement('tr')
-    tr.append(cell(KIND_LABELS[kind]))
+    tr.append(cell(ROW_LABELS[kind]))
     if (median) {
       const td = cell(`${median.value} days`, 'median')
       const ci = document.createElement('span')
       ci.className = 'ci'
       ci.textContent = `95% range ${median.lo}–${median.hi}`
-      td.append(ci)
+      td.append(' ', ci)
       tr.append(td)
     } else {
       tr.append(cell('Too few cases'))
@@ -54,6 +59,31 @@ function renderTable(): void {
     tr.append(cell(String(waits.length)))
     body.append(tr)
   }
+}
+
+/** "May 2": no year, to fit a phone's width (the dates are within a year of now). */
+function shortDate(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+/** Which filing dates standard processing has roughly reached (see summary.ts pace). */
+function renderPace(): void {
+  const out = $<HTMLParagraphElement>('pace')
+  const p = stats?.pace?.find(x => x.type === type)
+  out.hidden = !p
+  if (!p) return
+  const filed = document.createElement('strong')
+  filed.textContent = shortDate(p.filedAround)
+  out.title = `Median filing date of the ${p.n} standard approvals since ${shortDate(p.since)}`
+  out.replaceChildren(
+    `Standard approvals since ${shortDate(p.since)} were filed around `,
+    filed,
+    '.',
+  )
 }
 
 /** Whole days from an ISO date to today, in the viewer's own timezone. */
@@ -67,33 +97,45 @@ function daysSince(iso: string): number {
 
 function renderPosition(): void {
   const out = $<HTMLParagraphElement>('position')
-  const filed = $<HTMLInputElement>('filed').value
   const kind = $<HTMLSelectElement>('kind').value as WaitGroup['kind']
-  if (!stats || !filed) {
-    out.textContent =
-      'Enter the date you filed to compare it with recent approvals.'
+  // An upgraded case is compared from its upgrade, like the table's row.
+  const upgraded = kind === 'upgraded'
+  $<HTMLSpanElement>('filed-label').textContent = upgraded
+    ? 'Upgraded on'
+    : 'Filed on'
+  const from = $<HTMLInputElement>('filed').value
+  if (!stats || !from) {
+    out.textContent = upgraded
+      ? 'Enter the date you upgraded to compare it with recent approvals.'
+      : 'Enter the date you filed to compare it with recent approvals.'
     return
   }
-  const days = daysSince(filed)
+  const days = daysSince(from)
   if (days < 0) {
     out.textContent = 'That date is in the future.'
     return
   }
   const waits = group(kind)
   const median = quantileCI(waits, 0.5)
+  const waited = upgraded
+    ? `You upgraded ${days} days ago.`
+    : `You've waited ${days} days.`
   if (!median) {
-    out.textContent = `You've waited ${days} days. Too few recent ${KIND_LABELS[kind].toLowerCase()} cases to compare.`
+    out.textContent = `${waited} Too few recent ${KIND_LABELS[kind].toLowerCase()} cases to compare.`
     return
   }
-  out.textContent =
-    `You've waited ${days} days. ${pctWithin(waits, days)}% of the ${waits.length} comparable cases approved ` +
-    `in the last ${stats.windowDays} days took ${days} days or less; half took ${median.value} or less.`
+  const pct = pctWithin(waits, days)
+  // "recent": approved in the window the subtitle states
+  out.textContent = upgraded
+    ? `${waited} ${pct}% of ${waits.length} recent upgraded cases were approved within ${days} days of upgrading; half within ${median.value}.`
+    : `${waited} ${pct}% of ${waits.length} recent comparable cases took ${days} days or less; half took ${median.value} or less.`
 }
 
 function render(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
     b.setAttribute('aria-selected', String(b.dataset.type === type))
   renderTable()
+  renderPace()
   renderPosition()
 }
 

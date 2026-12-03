@@ -54,7 +54,7 @@ export default function StatsCards({
   const byKind = [
     stats.medianWaitStandard && `${stats.medianWaitStandard.value}d standard`,
     stats.medianWaitPremium && `${stats.medianWaitPremium.value}d premium`,
-    stats.medianWaitUpgraded && `${stats.medianWaitUpgraded.value}d upgraded`,
+    stats.medianWaitUpgraded && `${stats.medianWaitUpgraded.value}d after upgrading`,
   ].filter(Boolean)
   const m = stats.medianWait
   // The split only adds information when there's more than one kind in view.

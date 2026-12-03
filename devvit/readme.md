@@ -8,7 +8,7 @@ International students post their OPT / STEM OPT work-permit timelines (date fil
 - **Read-only on Reddit.** It never comments, votes, messages or moderates. The only thing it ever posts is the dashboard post, and only when a moderator asks for it from the subreddit menu.
 - **Reads other subreddits.** It is installed on one subreddit run by the maintainer and, from there, reads the public top-level comments of a fixed list of megathreads on r/f1visa and r/USCIS (listed in `src/server/config.ts`). It reads nothing else: no replies, profiles or post histories.
 - **Keeps no text.** Comment text is parsed and discarded; only the extracted dates and fields are kept, plus a hash of the text to notice edits. Author account ids are used only to merge a person's follow-up posts ("approved today!") into one record.
-- **Shows only aggregates.** The dashboard post shows median waits and case counts, never comments, links or usernames. A filing date typed into it stays in the visitor's browser.
+- **Shows only aggregates.** The dashboard post shows median waits, case counts and the median filing date of recent standard approvals, never comments, links or usernames. A filing date typed into it stays in the visitor's browser.
 - **Honours deletions.** It re-reads every thread about once a day; records from comments that were deleted or removed, or whose author deleted their account, are gone after that read. It keeps only a deleted comment's id, for up to 30 days, so it doesn't look the same comment up again every day. Its copies expire after 14 days if they stop being refreshed.
 
 Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https://www.mdjain.com/opt-timeline/terms>

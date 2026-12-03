@@ -1,11 +1,11 @@
 import type { TimelineRecord, FilterState, DashboardStats, WaitCurvePoint, FunnelStage, MilestonePoint, CountryBreakdown, WaitTrendPoint } from './types'
 import { CITIZENSHIP_UNSPECIFIED, SERVICE_CENTER_UNSPECIFIED } from './types'
 import { toYearMonth, daysBetween, addDays } from './utils'
-import { quantileCI, sortedWaits, processingKind, isWait, MAX_WAIT_DAYS } from './wait-stats'
+import { quantileCI, sortedWaits, sortedOwnClockWaits, processingKind, isWait, MAX_WAIT_DAYS } from './wait-stats'
 
 // ── Wait-time statistics ──────────────────────────────────────────────────────
 // The primitives live in wait-stats.ts, shared with the Reddit app's post.
-export { MIN_N, quantileCI, recentApprovals, sortedWaits, processingKind } from './wait-stats'
+export { MIN_N, quantileCI, recentApprovals, sortedWaits, sortedOwnClockWaits, ownClockWait, processingKind } from './wait-stats'
 
 function postIdFromPermalink(permalink: string): string {
   return permalink.split('/comments/')[1]?.split('/')[0] ?? ''
@@ -59,7 +59,7 @@ export function computeStats(records: TimelineRecord[], recent: TimelineRecord[]
   const knownKind = records.filter((r) => processingKind(r) !== 'unknown')
   const anyPremium = knownKind.filter((r) => r.premium_processing === true).length
   const waitsOf = (kind: ReturnType<typeof processingKind>) =>
-    quantileCI(sortedWaits(recent.filter((r) => processingKind(r) === kind)), 0.5)
+    quantileCI(sortedOwnClockWaits(recent.filter((r) => processingKind(r) === kind)), 0.5)
 
   const appliedDates = records
     .map((r) => r.date_applied)

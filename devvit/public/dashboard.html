@@ -15,16 +15,17 @@
         <button type="button" role="tab" data-type="OPT" aria-selected="true">Initial OPT</button>
         <button type="button" role="tab" data-type="STEM" aria-selected="false">STEM OPT</button>
       </div>
-      <table id="waits" aria-label="Median days from filing to approval">
+      <table id="waits" aria-label="Median days to approval: from filing, or from the upgrade for upgraded cases">
         <thead>
           <tr><th>Processing</th><th>Median wait</th><th>Cases</th></tr>
         </thead>
         <tbody></tbody>
       </table>
+      <p id="pace" class="pace" hidden></p>
       <section class="you">
         <h2>Where are you?</h2>
         <div class="row">
-          <label>Filed on <input type="date" id="filed" /></label>
+          <label><span id="filed-label">Filed on</span> <input type="date" id="filed" /></label>
           <label
             >Processing
             <select id="kind">

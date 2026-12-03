@@ -40,6 +40,7 @@ main {
 h1 {
   margin: 0;
   font-size: 20px;
+  line-height: 1.25;
   color: var(--ink);
 }
 h2 {
@@ -99,11 +100,20 @@ td.median {
   font-weight: 600;
 }
 .ci {
-  display: block;
+  /* beside the median when it fits, else below it (a space, not a margin, so it isn't indented there) */
+  display: inline-block;
   white-space: nowrap;
   font-weight: 400;
   font-size: 12px;
   color: var(--mute);
+}
+.pace {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+.pace strong {
+  color: var(--ink);
 }
 .you {
   margin-top: 10px;
@@ -149,13 +159,19 @@ footer {
 footer p {
   margin: 0;
 }
-/* Phones: the post is at most 512 px tall, so tighten until it fits without scrolling. */
-@media (max-width: 480px) {
+/* Phones and narrow windows (below main's 640 px): the post is at most 512 px tall, so tighten until it fits without scrolling. */
+@media (max-width: 639px) {
   body {
     font-size: 13px;
   }
   main {
-    padding: 10px 12px;
+    padding: 8px 12px;
+  }
+  .tabs {
+    margin-bottom: 6px;
+  }
+  .you {
+    margin-top: 8px;
   }
   h1 {
     font-size: 16px;
@@ -164,19 +180,21 @@ footer p {
   td {
     padding: 4px 8px;
   }
-  .ci {
+  .ci,
+  .pace {
     font-size: 11px;
   }
   .you {
     padding: 8px 10px;
   }
   .you h2 {
-    margin-bottom: 4px;
+    display: none; /* the box and its prompt explain themselves; the space is needed */
   }
   .row {
     gap: 8px;
   }
   footer {
+    margin-top: 8px;
     font-size: 11px;
   }
 }

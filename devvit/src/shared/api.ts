@@ -5,8 +5,25 @@ export type ErrorRsp = {error: string; status: number}
 export type WaitGroup = {
   type: 'OPT' | 'STEM'
   kind: 'standard' | 'premium' | 'upgraded'
-  /** days_to_approval of cases approved in the window, ascending */
+  /**
+   * days to approval of cases approved in the window, ascending: from filing,
+   * but for upgraded cases from the upgrade (wait-stats ownClockWait)
+   */
   waits: number[]
+}
+
+/**
+ * Roughly which filing dates standard processing has reached: the median
+ * filing date of a type's most recent standard approvals.
+ */
+export type Pace = {
+  type: 'OPT' | 'STEM'
+  /** median date_applied of the approvals below (ISO date) */
+  filedAround: string
+  /** the approvals counted are those on or after this date (ISO date) */
+  since: string
+  /** how many approvals that is */
+  n: number
 }
 
 /** What the in-Reddit post shows: aggregate numbers only, no records or links. */
@@ -22,6 +39,8 @@ export type StatsRsp = {
   /** applications behind the numbers (approved within the window) */
   recent: number
   groups: WaitGroup[]
+  /** types with too few recent standard approvals are left out (absent in older cached responses) */
+  pace?: Pace[]
 }
 
 export type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]

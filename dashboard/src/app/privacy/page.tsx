@@ -80,7 +80,7 @@ export default function PrivacyPage() {
 
       <H2>4. The post inside Reddit</H2>
       <p>
-        The post shows only aggregate numbers (median waits and case counts), never comments, links or usernames. If
+        The post shows only aggregate numbers (median waits, case counts and the median filing date of recent approvals), never comments, links or usernames. If
         you enter your filing date to compare it with recent approvals, that date stays on your device: it is never
         sent to the app or stored.
       </p>
