@@ -87,9 +87,10 @@ function renderPace(): void {
   if (!p) return
   const filed = document.createElement('strong')
   filed.textContent = shortDate(p.filedAround)
-  out.title = `Median filing date of the ${p.n} standard approvals since ${shortDate(p.since)}`
+  // "The last 20": why it reaches back as far as it does (at least 14 days, until there are MIN_N)
+  out.title = `Median filing date of the standard approvals since ${shortDate(p.since)}`
   out.replaceChildren(
-    `Standard approvals since ${shortDate(p.since)} were filed around `,
+    `The last ${p.n} standard approvals were filed around `,
     filed,
     '.',
   )

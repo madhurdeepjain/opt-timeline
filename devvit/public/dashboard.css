@@ -168,6 +168,26 @@ footer {
 footer p {
   margin: 0;
 }
+/* Wider windows: the 512 px frame has room to spare, so give the sections more air (keep the tallest state, a date entered, under 512 px). */
+@media (min-width: 640px) {
+  .sub,
+  .tabs {
+    margin-bottom: 12px;
+  }
+  th,
+  td {
+    padding: 8px 10px;
+  }
+  .pace {
+    margin-top: 8px;
+  }
+  .you {
+    margin-top: 14px;
+  }
+  footer {
+    margin-top: 14px;
+  }
+}
 /* Phones and narrow windows (below main's 640 px): the post is at most 512 px tall, so tighten until it fits without scrolling. */
 @media (max-width: 639px) {
   body {
