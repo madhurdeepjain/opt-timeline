@@ -107,7 +107,8 @@ export default function Home() {
   }
 
   useEffect(() => {
-    fetchMeta()
+    const meta = fetchMeta().catch(() => ({ scraped_at: null }))
+    meta
       .then(({ scraped_at }) => {
         if (scraped_at) {
           const d = new Date(scraped_at)
@@ -124,9 +125,15 @@ export default function Home() {
       })
       .catch(() => {})
 
-    fetchAllTimeline()
-      .then((rows) => {
-        setRecords(rows.map(mapRow))
+    // The archive ends at the last complete read (meta.scraped_at). After it,
+    // Reddit's block let the old scraper save only the newest comments on each
+    // thread's first page (7–21 Nov 2026, nothing from 22 Oct – 6 Nov); those
+    // partial catches stay in the table but are left out here, so the site is
+    // one consistent snapshot.
+    Promise.all([fetchAllTimeline(), meta])
+      .then(([rows, { scraped_at }]) => {
+        const end = scraped_at ? Date.parse(scraped_at) : Infinity
+        setRecords(rows.map(mapRow).filter((r) => !r.created_utc || Date.parse(r.created_utc) <= end))
         setLoading(false)
       })
       .catch((e) => {
