@@ -6,7 +6,9 @@ name: Release Reddit app
 #   publish  tests, builds and uploads a new version and files it for review
 #            (only from main); with "public" ticked, the review is for listing
 #            it in the App Directory, so any subreddit's moderators can add it;
-#   install  once Reddit has approved it, moves a subreddit to the newest version.
+#   install  once Reddit has approved it, moves the listed subreddits to the
+#            newest version (the dev subreddit too, so it runs what's live until
+#            the next playtest replaces it).
 #
 # Needs the repository secret DEVVIT_AUTH_TOKEN: the contents of ~/.devvit/token
 # after `npx devvit login` (see docs/self-hosting.md). Copy it again right before
@@ -22,9 +24,9 @@ on:
         options: [publish, install]
         default: publish
       subreddit:
-        description: Subreddit to update (install only)
+        description: Subreddits to update, separated by spaces or commas (install only)
         type: string
-        default: opt_timeline
+        default: opt_timeline opt_timeline_dev
       public:
         description: "publish only: list the app publicly in the App Directory (otherwise unlisted: installable only where you're a moderator)"
         type: boolean
@@ -65,8 +67,12 @@ jobs:
           if [ "$ACTION" = publish ] && [ "$REF" != refs/heads/main ]; then
             echo "::error::Publish only from main (this run is on $REF)."; exit 1
           fi
-          if [ "$ACTION" = install ] && ! printf '%s' "$SUBREDDIT" | grep -Eq '^(r/)?[A-Za-z0-9_]{3,21}$'; then
-            echo "::error::Not a subreddit name: $SUBREDDIT"; exit 1
+          if [ "$ACTION" = install ]; then
+            names=$(printf '%s' "$SUBREDDIT" | tr ',' ' ')
+            [ -n "$(printf '%s' "$names" | tr -d ' ')" ] || { echo "::error::No subreddit given."; exit 1; }
+            for name in $names; do
+              printf '%s' "$name" | grep -Eq '^(r/)?[A-Za-z0-9_]{3,21}$' || { echo "::error::Not a subreddit name: $name"; exit 1; }
+            done
           fi
 
       - uses: actions/checkout@v4
@@ -114,4 +120,8 @@ jobs:
         if: inputs.action == 'install'
         env:
           SUBREDDIT: ${{ inputs.subreddit }}
-        run: npx devvit install "$SUBREDDIT"
+        run: |
+          for name in $(printf '%s' "$SUBREDDIT" | tr ',' ' '); do
+            echo "Installing on r/${name#r/}"
+            npx devvit install "${name#r/}"
+          done
