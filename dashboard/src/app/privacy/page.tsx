@@ -82,9 +82,10 @@ export default function PrivacyPage() {
 
       <H2>4. The post inside Reddit</H2>
       <p>
-        The post shows only aggregate numbers (median waits, case counts and the median filing date of recent approvals), never comments or usernames (its Info page also shows an announcement and links written by the subreddit&rsquo;s moderators). If
-        you enter your filing date to compare it with recent approvals, that date stays on your device: it is never
-        sent to the app or stored.
+        The post shows only aggregate numbers (median waits, case counts and the median filing date of recent approvals), never comments or usernames (its Info page also shows an announcement and links written by the subreddit&rsquo;s moderators). Dates
+        you enter (to compare your wait with recent approvals, or to write your timeline comment on the Info page) stay
+        on your device: they are never sent to the app or stored. Copying that comment puts it on your clipboard; it
+        reaches Reddit only if you post it yourself.
       </p>
 
       <H2>5. This website</H2>

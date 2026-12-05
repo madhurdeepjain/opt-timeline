@@ -1,9 +1,11 @@
 // The in-Reddit dashboard post. The numbers view: a type switch, a card per
 // processing kind (median wait, its likely range, case count), the pace line and
 // "where are you". The Info view (the title's Info button): the moderators'
-// announcement and links, the megathreads read and how to read the numbers.
-// Everything shown comes from the app's /api/stats (aggregate numbers only) and
-// /api/info; the filing date a visitor types stays in this page and is never sent.
+// announcement and links, a form that writes the visitor's timeline comment to
+// copy (sharing its choices with the numbers view), the megathreads read and how
+// to read the numbers. Everything shown comes from the app's /api/stats
+// (aggregate numbers only) and /api/info; the dates a visitor types stay in this
+// page and are never sent.
 
 import {navigateTo} from '@devvit/web/client'
 import {
@@ -29,20 +31,6 @@ const CARDS: Record<Kind, {label: string; from: string}> = {
 }
 const KINDS = ['standard', 'premium', 'upgraded'] as const
 
-/**
- * The comment template Info offers to copy: the fields the numbers need. The
- * choices stay blank (the guide under it lists them) and the dates show their
- * format, so a copy posted unedited reads as no data rather than a wrong answer
- * (an option list left in, like "Initial OPT / STEM OPT", parses as STEM). Blank
- * lines between fields keep them apart in Reddit's markdown editor too.
- */
-const TEMPLATE_LINES = [
-  'Type: ',
-  'Premium Processing: ',
-  'Date Applied: MM/DD/YYYY',
-  'Date Approved: MM/DD/YYYY',
-]
-
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 let stats: StatsRsp | undefined
@@ -51,16 +39,22 @@ let notice = 'Loading…'
 let type: WaitGroup['type'] = 'OPT'
 let view: 'numbers' | 'info' = 'numbers'
 let info: InfoRsp | undefined
-/** Copying failed, so Info keeps the template in view, selected (fitInfo). */
-let showTemplate = false
+/** The processing kind chosen: in "Where are you?", by a card, or in Info's comment. */
+let kind: Kind = 'standard'
+/**
+ * The visitor's own dates (ISO, or '' when not given), shared by "Where are
+ * you?" (its date is the upgrade's for an upgraded case, the filing's otherwise)
+ * and Info's comment. They stay in this page.
+ */
+const dates = {applied: '', upgraded: '', approved: ''}
+/** Copying failed, so Info shows the comment as text, selected (fitInfo). */
+let showComment = false
 
 function group(kind: Kind): number[] {
   return (
     stats?.groups.find(g => g.type === type && g.kind === kind)?.waits ?? []
   )
 }
-
-const chosenKind = (): Kind => $<HTMLSelectElement>('kind').value as Kind
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -79,10 +73,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
  */
 function renderCards(): void {
   $<HTMLDivElement>('cards').replaceChildren(
-    ...KINDS.map(kind => {
-      const waits = group(kind)
+    ...KINDS.map(k => {
+      const waits = group(k)
       const median = quantileCI(waits, 0.5)
-      const {label, from} = CARDS[kind]
+      const {label, from} = CARDS[k]
       const value = median
         ? el(
             'span',
@@ -91,7 +85,7 @@ function renderCards(): void {
             el('small', '', median.value === 1 ? 'day' : 'days'),
           )
         : el('span', 'value none', '—')
-      const mine = kind === chosenKind()
+      const mine = k === kind
       const card = el(
         'button',
         mine ? 'card mine' : 'card',
@@ -113,13 +107,12 @@ function renderCards(): void {
       card.setAttribute(
         'aria-label',
         median
-          ? `${KIND_LABELS[kind]}: median ${median.value} days ${from}, 95% range ${median.lo} to ${median.hi}, ${waits.length} cases`
-          : `${KIND_LABELS[kind]}: too few cases (${waits.length})`,
+          ? `${KIND_LABELS[k]}: median ${median.value} days ${from}, 95% range ${median.lo} to ${median.hi}, ${waits.length} cases`
+          : `${KIND_LABELS[k]}: too few cases (${waits.length})`,
       )
       card.addEventListener('click', () => {
-        $<HTMLSelectElement>('kind').value = kind
-        renderCards()
-        renderPosition()
+        kind = k
+        update()
         $<HTMLDivElement>('cards')
           .querySelector<HTMLButtonElement>('.mine')
           ?.focus()
@@ -168,13 +161,12 @@ function renderPosition(): void {
   const out = $<HTMLParagraphElement>('position')
   const meter = $<HTMLDivElement>('meter')
   meter.hidden = true
-  const kind = chosenKind()
   // An upgraded case is compared from its upgrade, like its card.
   const upgraded = kind === 'upgraded'
   $<HTMLSpanElement>('filed-label').textContent = upgraded
     ? 'Upgraded on'
     : 'Filed on'
-  const from = $<HTMLInputElement>('filed').value
+  const from = upgraded ? dates.upgraded : dates.applied
   if (!stats || !from) {
     out.textContent = upgraded
       ? 'Enter the date you upgraded to compare it with recent approvals.'
@@ -289,40 +281,100 @@ function renderInfo(): void {
 
 /**
  * Info shows all it has when that fits the post's 512 px. When an announcement
- * makes it too tall, "Add your timeline" drops the template's text and guide
- * (its Copy template button stays), then shrinks to one line; past that, only
- * Info's content scrolls, while the title and footer stay in view.
+ * makes it too tall, the first layout that fits: without "Reading the numbers"
+ * (the comment form matters more), then with it but "Add your timeline" cut to
+ * one line; past that, only Info's content scrolls, while the title and footer
+ * stay in view.
  */
 function fitInfo(): void {
   const section = $<HTMLElement>('info')
   const contribute = $<HTMLDivElement>('contribute')
   const source = $<HTMLParagraphElement>('source')
-  const template = $<HTMLPreElement>('template')
-  const guide = $<HTMLParagraphElement>('guide')
+  const reading = $<HTMLDivElement>('reading')
+  const upgradedOn = $<HTMLInputElement>('c-upgraded')
   const threads = !!info?.threads.length
+  const show = (withReading: boolean, withForm: boolean) => {
+    reading.hidden = !withReading
+    contribute.hidden = !threads || !withForm
+    source.hidden = !threads || withForm
+  }
   section.style.maxHeight = ''
-  contribute.hidden = !threads
-  template.hidden = false
-  guide.hidden = false
-  source.hidden = true
+  show(true, true)
   if (view !== 'info') return
   const over = () => document.documentElement.scrollHeight - window.innerHeight
-  // kept when copying failed and it's selected for the visitor to copy
-  if (over() > 0 && !showTemplate) {
-    template.hidden = true
-    guide.hidden = true
+  // Measured with the upgrade date shown, so picking "Upgraded on" never
+  // changes the layout under the visitor's finger.
+  upgradedOn.hidden = false
+  const layouts: [boolean, boolean][] = [
+    [true, true],
+    [false, true],
+    ...(showComment ? [] : [[true, false] as [boolean, boolean]]),
+  ]
+  for (const [withReading, withForm] of layouts) {
+    show(withReading, withForm)
+    if (over() <= 0) break
   }
-  if (over() > 0 && threads && !showTemplate) {
-    contribute.hidden = true
-    source.hidden = false
-  }
+  upgradedOn.hidden = kind !== 'upgraded'
   const left = over()
   // one more pixel: layout heights have fractions that scrollHeight rounds up
   if (left > 0)
     section.style.maxHeight = `${Math.max(section.clientHeight - left - 1, 120)}px`
 }
 
+/** MM/DD/YYYY, the format the megathreads ask for; the placeholder when not given. */
+function usDate(iso: string): string {
+  return iso
+    ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`
+    : 'MM/DD/YYYY'
+}
+
+/**
+ * The visitor's timeline as a megathread comment, from Info's form. Every
+ * value parses as meant (parseComment): no approval yet is "Pending", a date not
+ * given is "MM/DD/YYYY" (no date). Blank lines keep the fields apart in Reddit's
+ * markdown editor too.
+ */
+function commentText(): string {
+  const pp =
+    kind === 'upgraded'
+      ? `Upgraded on ${usDate(dates.upgraded)}`
+      : kind === 'premium'
+        ? 'Yes'
+        : 'No'
+  return [
+    `Type: ${type === 'STEM' ? 'STEM OPT' : 'Initial OPT'}`,
+    `Premium Processing: ${pp}`,
+    `Date Applied: ${usDate(dates.applied)}`,
+    `Date Approved: ${dates.approved ? usDate(dates.approved) : 'Pending'}`,
+  ].join('\n\n')
+}
+
+/** Shows the visitor's choices in every input that holds them, in both views. */
+function syncInputs(): void {
+  const set = (id: string, value: string) => {
+    const input = $<HTMLInputElement | HTMLSelectElement>(id)
+    if (input.value !== value) input.value = value
+  }
+  set('kind', kind)
+  set('filed', kind === 'upgraded' ? dates.upgraded : dates.applied)
+  set('c-type', type)
+  set('c-kind', kind)
+  set('c-upgraded', dates.upgraded)
+  set('c-applied', dates.applied)
+  set('c-approved', dates.approved)
+  $<HTMLInputElement>('c-upgraded').hidden = kind !== 'upgraded'
+  if (showComment) $<HTMLPreElement>('comment').textContent = commentText()
+}
+
+/** After a choice in either view: the inputs, the outlined card and "Where are you?". */
+function update(): void {
+  syncInputs()
+  renderCards()
+  renderPosition()
+}
+
 function render(): void {
+  syncInputs()
   for (const b of document.querySelectorAll<HTMLButtonElement>('.seg button'))
     b.setAttribute('aria-selected', String(b.dataset.type === type))
   const open = view === 'info'
@@ -380,12 +432,12 @@ async function loadInfo(): Promise<void> {
 }
 
 /**
- * Copy the template: the clipboard API where the post's frame allows it, else
- * the older copy command; failing both, show it (even if Info must scroll) and
- * select it for the visitor to copy.
+ * Copy the comment: the clipboard API where the post's frame allows it, else
+ * the older copy command; failing both, show it as text (even if Info must
+ * scroll) and select it for the visitor to copy.
  */
-async function copyTemplate(): Promise<void> {
-  const text = TEMPLATE_LINES.join('\n\n')
+async function copyComment(): Promise<void> {
+  const text = commentText()
   let copied = false
   try {
     await navigator.clipboard.writeText(text)
@@ -406,23 +458,28 @@ async function copyTemplate(): Promise<void> {
   }
   const button = $<HTMLButtonElement>('copy')
   if (!copied) {
-    showTemplate = true
+    showComment = true
+    const comment = $<HTMLPreElement>('comment')
+    comment.textContent = text
+    comment.hidden = false
     fitInfo()
-    const template = $<HTMLPreElement>('template')
-    template.scrollIntoView({block: 'nearest'})
-    window.getSelection()?.selectAllChildren(template)
+    comment.scrollIntoView({block: 'nearest'})
+    window.getSelection()?.selectAllChildren(comment)
   }
   button.textContent = copied ? 'Copied' : 'Selected'
   setTimeout(() => {
-    button.textContent = 'Copy template'
+    button.textContent = 'Copy comment'
   }, 2000)
 }
 
-$<HTMLPreElement>('template').textContent = TEMPLATE_LINES.join('\n')
-$<HTMLButtonElement>('copy').addEventListener(
-  'click',
-  () => void copyTemplate(),
-)
+$<HTMLButtonElement>('copy').addEventListener('click', () => void copyComment())
+// No dates after today (the visitor's own day).
+{
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  for (const id of ['filed', 'c-upgraded', 'c-applied', 'c-approved'])
+    $<HTMLInputElement>(id).max = today
+}
 for (const b of document.querySelectorAll<HTMLButtonElement>('.seg button'))
   b.addEventListener('click', () => {
     type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'
@@ -438,11 +495,29 @@ document.addEventListener('keydown', e => {
     render()
   }
 })
-$<HTMLInputElement>('filed').addEventListener('input', renderPosition)
-$<HTMLSelectElement>('kind').addEventListener('change', () => {
-  renderCards()
-  renderPosition()
+$<HTMLInputElement>('filed').addEventListener('input', () => {
+  dates[kind === 'upgraded' ? 'upgraded' : 'applied'] =
+    $<HTMLInputElement>('filed').value
+  update()
 })
+for (const id of ['kind', 'c-kind'])
+  $<HTMLSelectElement>(id).addEventListener('change', () => {
+    kind = $<HTMLSelectElement>(id).value as Kind
+    update()
+  })
+$<HTMLSelectElement>('c-type').addEventListener('change', () => {
+  type = $<HTMLSelectElement>('c-type').value === 'STEM' ? 'STEM' : 'OPT'
+  render()
+})
+for (const [id, key] of [
+  ['c-applied', 'applied'],
+  ['c-upgraded', 'upgraded'],
+  ['c-approved', 'approved'],
+] as const)
+  $<HTMLInputElement>(id).addEventListener('input', () => {
+    dates[key] = $<HTMLInputElement>(id).value
+    update()
+  })
 $<HTMLAnchorElement>('archive').addEventListener('click', e => {
   e.preventDefault()
   navigateTo($<HTMLAnchorElement>('archive').href)

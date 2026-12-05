@@ -58,22 +58,43 @@
           <p id="announcement" class="announcement"></p>
           <ul id="links" class="links"></ul>
         </div>
-        <!-- where and how to add yours; fitInfo() drops the template text first when room is short, never the button -->
+        <!-- where and how to add yours -->
         <div id="contribute" class="block" hidden>
           <div class="head">
             <h2>Add your timeline</h2>
-            <button type="button" id="copy" class="copy">Copy template</button>
+            <button type="button" id="copy" class="copy">Copy comment</button>
           </div>
-          <!-- filled by the script (TEMPLATE_LINES), checked against parseComment -->
-          <pre id="template" class="template"></pre>
-          <p id="guide" class="guide">
-            <strong>Type:</strong> Initial OPT or STEM OPT. <strong>Premium Processing:</strong> No, Yes, or Upgraded on
-            MM/DD/YYYY. Edit your comment to add Date Approved once you’re approved.
-          </p>
+          <!--
+            The comment, as a form: each line one of its fields, written as copied (commentText(), checked
+            against parseComment). Type, processing and the filing or upgrade date are the same choices as the
+            type switch and "Where are you?".
+          -->
+          <div class="compose">
+            <label class="line"
+              >Type:
+              <select id="c-type">
+                <option value="OPT">Initial OPT</option>
+                <option value="STEM">STEM OPT</option>
+              </select>
+            </label>
+            <label class="line"
+              >Premium Processing:
+              <select id="c-kind">
+                <option value="standard">No</option>
+                <option value="premium">Yes</option>
+                <option value="upgraded">Upgraded on</option>
+              </select>
+              <input type="date" id="c-upgraded" aria-label="Date you upgraded" hidden />
+            </label>
+            <label class="line">Date Applied: <input type="date" id="c-applied" /></label>
+            <label class="line">Date Approved: <input type="date" id="c-approved" title="Empty: Pending" /></label>
+          </div>
+          <!-- the comment as text, selected, only when copying it failed -->
+          <pre id="comment" class="template" hidden></pre>
           <p class="lead">Post it as a top-level comment in one of these:</p>
           <ul id="threads" class="threads"></ul>
         </div>
-        <div class="block">
+        <div id="reading" class="block">
           <h2>Reading the numbers</h2>
           <ul class="how">
             <li>
