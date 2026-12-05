@@ -58,20 +58,19 @@
           <p id="announcement" class="announcement"></p>
           <ul id="links" class="links"></ul>
         </div>
-        <!-- in the announcement's place when there's none: where and how to add yours -->
+        <!-- where and how to add yours; fitInfo() drops the template text first when room is short, never the button -->
         <div id="contribute" class="block" hidden>
-          <h2>Add your timeline</h2>
-          <p id="lead" class="lead">
-            Post a top-level comment like this in one of these megathreads, and add Date Approved once you’re approved.
-            Upgraded? Write “Premium Processing: Upgraded on” and the date.
+          <div class="head">
+            <h2>Add your timeline</h2>
+            <button type="button" id="copy" class="copy">Copy template</button>
+          </div>
+          <!-- filled by the script (TEMPLATE_LINES), checked against parseComment -->
+          <pre id="template" class="template"></pre>
+          <p id="guide" class="guide">
+            <strong>Type:</strong> Initial OPT or STEM OPT. <strong>Premium Processing:</strong> No, Yes, or Upgraded on
+            MM/DD/YYYY. Edit your comment to add Date Approved once you’re approved.
           </p>
-          <!-- what the parser reads (checked against parseComment) -->
-          <pre id="example" class="example">
-Type: Initial OPT
-Premium Processing: No
-Date Applied: 06/02/2026
-Date Approved: 12/01/2026</pre
-          >
+          <p class="lead">Post it as a top-level comment in one of these:</p>
           <ul id="threads" class="threads"></ul>
         </div>
         <div class="block">

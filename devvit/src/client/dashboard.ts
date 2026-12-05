@@ -29,6 +29,20 @@ const CARDS: Record<Kind, {label: string; from: string}> = {
 }
 const KINDS = ['standard', 'premium', 'upgraded'] as const
 
+/**
+ * The comment template Info offers to copy: the fields the numbers need. The
+ * choices stay blank (the guide under it lists them) and the dates show their
+ * format, so a copy posted unedited reads as no data rather than a wrong answer
+ * (an option list left in, like "Initial OPT / STEM OPT", parses as STEM). Blank
+ * lines between fields keep them apart in Reddit's markdown editor too.
+ */
+const TEMPLATE_LINES = [
+  'Type: ',
+  'Premium Processing: ',
+  'Date Applied: MM/DD/YYYY',
+  'Date Approved: MM/DD/YYYY',
+]
+
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 let stats: StatsRsp | undefined
@@ -37,6 +51,8 @@ let notice = 'Loading…'
 let type: WaitGroup['type'] = 'OPT'
 let view: 'numbers' | 'info' = 'numbers'
 let info: InfoRsp | undefined
+/** Copying failed, so Info keeps the template in view, selected (fitInfo). */
+let showTemplate = false
 
 function group(kind: Kind): number[] {
   return (
@@ -273,27 +289,30 @@ function renderInfo(): void {
 
 /**
  * Info shows all it has when that fits the post's 512 px. When an announcement
- * makes it too tall, "Add your timeline" drops its example comment, then its
- * how-to paragraph, then shrinks to one line; past that, only Info's content
- * scrolls, while the title and footer stay in view.
+ * makes it too tall, "Add your timeline" drops the template's text and guide
+ * (its Copy template button stays), then shrinks to one line; past that, only
+ * Info's content scrolls, while the title and footer stay in view.
  */
 function fitInfo(): void {
   const section = $<HTMLElement>('info')
   const contribute = $<HTMLDivElement>('contribute')
   const source = $<HTMLParagraphElement>('source')
-  const lead = $<HTMLParagraphElement>('lead')
-  const example = $<HTMLPreElement>('example')
+  const template = $<HTMLPreElement>('template')
+  const guide = $<HTMLParagraphElement>('guide')
   const threads = !!info?.threads.length
   section.style.maxHeight = ''
   contribute.hidden = !threads
-  lead.hidden = false
-  example.hidden = false
+  template.hidden = false
+  guide.hidden = false
   source.hidden = true
   if (view !== 'info') return
   const over = () => document.documentElement.scrollHeight - window.innerHeight
-  if (over() > 0) example.hidden = true
-  if (over() > 0) lead.hidden = true
-  if (over() > 0 && threads) {
+  // kept when copying failed and it's selected for the visitor to copy
+  if (over() > 0 && !showTemplate) {
+    template.hidden = true
+    guide.hidden = true
+  }
+  if (over() > 0 && threads && !showTemplate) {
     contribute.hidden = true
     source.hidden = false
   }
@@ -360,6 +379,50 @@ async function loadInfo(): Promise<void> {
   fitInfo()
 }
 
+/**
+ * Copy the template: the clipboard API where the post's frame allows it, else
+ * the older copy command; failing both, show it (even if Info must scroll) and
+ * select it for the visitor to copy.
+ */
+async function copyTemplate(): Promise<void> {
+  const text = TEMPLATE_LINES.join('\n\n')
+  let copied = false
+  try {
+    await navigator.clipboard.writeText(text)
+    copied = true
+  } catch {
+    const area = el('textarea', '')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.append(area)
+    area.select()
+    area.setSelectionRange(0, text.length) // iOS selects nothing otherwise
+    try {
+      copied = document.execCommand('copy')
+    } catch {}
+    area.remove()
+  }
+  const button = $<HTMLButtonElement>('copy')
+  if (!copied) {
+    showTemplate = true
+    fitInfo()
+    const template = $<HTMLPreElement>('template')
+    template.scrollIntoView({block: 'nearest'})
+    window.getSelection()?.selectAllChildren(template)
+  }
+  button.textContent = copied ? 'Copied' : 'Selected'
+  setTimeout(() => {
+    button.textContent = 'Copy template'
+  }, 2000)
+}
+
+$<HTMLPreElement>('template').textContent = TEMPLATE_LINES.join('\n')
+$<HTMLButtonElement>('copy').addEventListener(
+  'click',
+  () => void copyTemplate(),
+)
 for (const b of document.querySelectorAll<HTMLButtonElement>('.seg button'))
   b.addEventListener('click', () => {
     type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'

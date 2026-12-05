@@ -324,11 +324,31 @@ select {
 .threads li {
   margin: 2px 0;
 }
-.lead {
-  margin: 0 0 6px;
+/* "Add your timeline", with the Copy template button across from it */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
-/* an example comment, in the template's own words */
-.example {
+.copy {
+  padding: 2px 10px;
+  font-size: 12px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+}
+.copy:hover {
+  border-color: var(--mute);
+}
+.lead {
+  margin: 0 0 4px;
+}
+/* after the template's guide; right under the heading when there's no room for them */
+.guide:not([hidden]) + .lead {
+  margin-top: 8px;
+}
+.template {
   margin: 0 0 6px;
   padding: 6px 10px;
   font:
@@ -341,6 +361,16 @@ select {
   border: 1px solid var(--hairline);
   border-radius: 6px;
   overflow-x: auto;
+  user-select: all; /* one tap selects it all, where copying is blocked */
+}
+.guide {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+.guide strong {
+  font-weight: 600;
+  color: var(--body);
 }
 .threads {
   margin: 0;
@@ -406,7 +436,7 @@ footer a {
     border: 1px solid var(--hairline);
     border-radius: var(--radius);
   }
-  .block .example {
+  .block .template {
     background: var(--canvas); /* inside a card here */
   }
   .block h2 {
