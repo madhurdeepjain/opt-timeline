@@ -16,24 +16,41 @@ const APP_THREADS = THREAD_OPTIONS.filter((t) => APP_THREAD_IDS.includes(t.id))
 
 const linkStyle = { color: 'var(--ink)' }
 
-/** The site's data stopped updating when Reddit closed access; say so up front. */
+/** The site's data stopped updating when Reddit closed access. Lead with where the current numbers are, so nobody reads "archive" and leaves. */
 export default function ArchiveNotice() {
   return (
     <div
-      className="rounded-md border px-4 py-3 text-sm"
+      className="rounded-md border px-4 py-3 text-sm space-y-2"
       style={{ backgroundColor: 'var(--surface-card)', borderColor: 'var(--primary)', color: 'var(--body)' }}
       role="note"
     >
+      {LIVE_POST_URL && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p>
+            <strong style={{ color: 'var(--ink)' }}>Looking for current numbers?</strong> The OPT Timeline post on
+            Reddit updates them every day.
+          </p>
+          <a
+            href={LIVE_POST_URL}
+            className="shrink-0 rounded-full px-4 py-1.5 font-semibold transition-colors hover:bg-[var(--primary-pressed)]"
+            style={{ backgroundColor: 'var(--primary)', color: '#23251d' }}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open it on Reddit ↗
+          </a>
+        </div>
+      )}
       <p>
-        <strong style={{ color: 'var(--ink)' }}>These numbers are an archive.</strong> They stop at 21 October 2026,
+        <strong style={{ color: 'var(--ink)' }}>This site is an archive.</strong> Its numbers stop at 21 October 2026,
         when Reddit stopped letting outside websites read the megathreads.{' '}
         {LIVE_POST_URL ? (
           <>
-            Current numbers are in the{' '}
+            The{' '}
             <a href={LIVE_POST_URL} className="underline" style={linkStyle} target="_blank" rel="noreferrer">
-              OPT Timeline post on Reddit
-            </a>
-            , which reads{' '}
+              Reddit post
+            </a>{' '}
+            reads{' '}
             {APP_THREADS.map((t, i) => (
               <span key={t.id}>
                 {i > 0 && ' and '}
@@ -43,7 +60,7 @@ export default function ArchiveNotice() {
                 </a>
               </span>
             ))}{' '}
-            every day.
+            instead.
           </>
         ) : (
           'Current numbers will be in a post on Reddit.'
