@@ -4,7 +4,8 @@ name: Release Reddit app
 # version of the Reddit app (devvit/) goes through Reddit's review, so this never
 # runs on its own:
 #   publish  tests, builds and uploads a new version and files it for review
-#            (only from main);
+#            (only from main); with "public" ticked, the review is for listing
+#            it in the App Directory, so any subreddit's moderators can add it;
 #   install  once Reddit has approved it, moves a subreddit to the newest version.
 #
 # Needs the repository secret DEVVIT_AUTH_TOKEN: the contents of ~/.devvit/token
@@ -24,6 +25,10 @@ on:
         description: Subreddit to update (install only)
         type: string
         default: opt_timeline
+      public:
+        description: "publish only: list the app publicly in the App Directory (otherwise unlisted: installable only where you're a moderator)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,7 +101,10 @@ jobs:
 
       - name: Publish (files the new version for Reddit's review)
         if: inputs.action == 'publish'
-        run: npx devvit publish
+        env:
+          PUBLIC: ${{ inputs.public }}
+        run: |
+          if [ "$PUBLIC" = true ]; then npx devvit publish --public; else npx devvit publish; fi
 
       - name: Build
         if: inputs.action == 'install'

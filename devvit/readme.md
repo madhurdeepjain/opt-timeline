@@ -15,12 +15,14 @@ Privacy policy: <https://www.mdjain.com/opt-timeline/privacy> · Terms: <https:/
 
 ## Setting it up
 
-1. Install the app on a subreddit you moderate. Each installation reads the megathreads for itself (once a day) and keeps its own numbers.
-2. Optional settings (from the app's directory, with the [Devvit CLI](https://developers.reddit.com/docs)):
-   - `npx devvit settings set limitReadingTo`: leave it unset (the default) and every installation reads. Set it to one or more subreddit names, separated by commas, to limit reading to those, for example if the app is ever installed widely enough that repeating the read everywhere would be wasteful. Other installations then read nothing and their dashboard post points to the first name listed. `*` or `all` lifts the limit again.
-   - `npx devvit settings set excludedComments`: links or ids of comments whose authors asked to be left out, separated by spaces or commas.
-3. That's all: a scheduled task runs every 5 minutes. Each run works for about 20 seconds and saves its progress, so a full read of every thread takes about an hour; the next read starts about 20 hours after the last one began. Between reads, runs just check that nothing is due.
-4. Use **Create dashboard post** (below) once the first read has finished.
+1. Install the app on your subreddit. It starts on its own with the current megathreads (r/f1visa Spring/Summer 2026 and r/USCIS 2026): a scheduled task runs every 5 minutes, and each run reads for about 20 seconds and saves its progress, so the first read takes about an hour. After that it re-reads the threads about once a day.
+2. When **Sync status** says the read has finished, use **Create dashboard post** and pin the post.
+3. Choose the megathreads with **Megathreads** (or **Read this megathread** in a post's menu), and add an announcement and links with **Announcement and links**. Each subreddit's list and announcement are its own.
+
+Two settings belong to the developer and apply to every installation (set with the [Devvit CLI](https://developers.reddit.com/docs)):
+
+- `limitReadingTo`: unset (the default), `*` or `all` means every installation reads. A list of subreddit names, comma-separated, limits reading to those, in case the app is ever installed so widely that repeating the read everywhere would be wasteful; other installations then read nothing and their post points to the first name listed.
+- `excludedComments`: links or ids of comments whose authors asked to be left out, separated by spaces or commas.
 
 ## Using it
 

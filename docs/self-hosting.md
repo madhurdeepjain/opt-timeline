@@ -32,7 +32,7 @@ The app in `devvit/` reads the megathreads its moderators choose from the mod me
    Unlisted installations then stay idle and their dashboard post points to the first name listed.
 4. The scheduler runs every 5 minutes. Each run reads for about 20 seconds (Devvit documents a 30-second limit per request) and saves its progress, so a full read of every thread takes about an hour; a new read starts 20 hours after the last one began. Between reads, runs just check that nothing is due and stop.
 5. When the first read has finished ("Sync status" in the subreddit menu says so), use "Create dashboard post". Moderators also get: which megathreads to read ("Megathreads", or "Read this megathread" in a post's menu), the announcement and links in the post's Info tab, run now, restart the read, and accept a big drop (a thread whose read comes back with far fewer timelines than last time keeps last time's unless told otherwise).
-6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default; reviews take a few business days). For people to see the post, the subreddit has to be public.
+6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default, installable only where you moderate; `npm run publish -- --public` asks for a listing in the App Directory; reviews take a few business days). For people to see the post, the subreddit has to be public.
 
 People who want to be left out without deleting their comment can be added to the `excludedComments` setting (links or ids, separated by spaces or commas). Keep that list out of the repository: it would point at them.
 
@@ -71,7 +71,7 @@ CI (`.github/workflows/ci.yml`) only tests and builds; it never touches data or 
 
 App changes: try them with `npm run playtest` (from `devvit/`, on the test subreddit), then release them with the **Release Reddit app** workflow (`.github/workflows/release-app.yml`), run by hand from the Actions tab:
 
-1. **publish** (from `main`): tests, builds, uploads a new version and files it for Reddit's review.
+1. **publish** (from `main`): tests, builds, uploads a new version and files it for Reddit's review. Tick **public** to have it reviewed for listing in the App Directory, where any subreddit's moderators can add it; otherwise it's unlisted and you can only install it where you moderate.
 2. After Reddit approves it, **install** with your subreddit's name: moves that subreddit to the newest version.
 
 It needs one repository secret, `DEVVIT_AUTH_TOKEN`: your Devvit login, the contents of `~/.devvit/token` after `npx devvit login`. The login renews itself with a refresh token that is replaced on every renewal, so a copy goes stale as soon as your own CLI renews it (any `devvit` command after its short-lived access token has expired). So copy it again right before each run, with the [GitHub CLI](https://cli.github.com) (it reads the file without printing it):
