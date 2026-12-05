@@ -24,9 +24,9 @@ on:
         options: [publish, install]
         default: publish
       subreddit:
-        description: Subreddits to update, separated by spaces or commas (install only)
+        description: Subreddits to update, separated by commas (install only)
         type: string
-        default: opt_timeline opt_timeline_dev
+        default: opt_timeline, opt_timeline_dev
       public:
         description: "publish only: list the app publicly in the App Directory (otherwise unlisted: installable only where you're a moderator)"
         type: boolean
@@ -68,11 +68,17 @@ jobs:
             echo "::error::Publish only from main (this run is on $REF)."; exit 1
           fi
           if [ "$ACTION" = install ]; then
-            names=$(printf '%s' "$SUBREDDIT" | tr ',' ' ')
-            [ -n "$(printf '%s' "$names" | tr -d ' ')" ] || { echo "::error::No subreddit given."; exit 1; }
-            for name in $names; do
-              printf '%s' "$name" | grep -Eq '^(r/)?[A-Za-z0-9_]{3,21}$' || { echo "::error::Not a subreddit name: $name"; exit 1; }
+            # Comma-separated; spaces around a name are fine, inside one they aren't.
+            names=''
+            IFS=',' read -ra parts <<< "$SUBREDDIT"
+            for part in "${parts[@]}"; do
+              name=$(printf '%s' "$part" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g; s#^r/##')
+              [ -z "$name" ] && continue
+              printf '%s' "$name" | grep -Eq '^[A-Za-z0-9_]{3,21}$' || { echo "::error::Not a subreddit name: \"$name\""; exit 1; }
+              names="$names $name"
             done
+            [ -n "$names" ] || { echo "::error::No subreddit given."; exit 1; }
+            echo "SUBREDDITS=${names# }" >> "$GITHUB_ENV" # checked names only
           fi
 
       - uses: actions/checkout@v4
@@ -118,10 +124,8 @@ jobs:
 
       - name: Install the newest version
         if: inputs.action == 'install'
-        env:
-          SUBREDDIT: ${{ inputs.subreddit }}
         run: |
-          for name in $(printf '%s' "$SUBREDDIT" | tr ',' ' '); do
-            echo "Installing on r/${name#r/}"
-            npx devvit install "${name#r/}"
+          for name in $SUBREDDITS; do # checked in "Check inputs"
+            echo "Installing on r/$name"
+            npx devvit install "$name"
           done

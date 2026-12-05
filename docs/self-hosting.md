@@ -72,7 +72,7 @@ CI (`.github/workflows/ci.yml`) only tests and builds; it never touches data or 
 App changes: try them with `npm run playtest` (from `devvit/`, on the test subreddit), then release them with the **Release Reddit app** workflow (`.github/workflows/release-app.yml`), run by hand from the Actions tab:
 
 1. **publish** (from `main`): tests, builds, uploads a new version and files it for Reddit's review. Tick **public** to have it reviewed for listing in the App Directory, where any subreddit's moderators can add it; otherwise it's unlisted and you can only install it where you moderate.
-2. After Reddit approves it, **install** with your subreddits' names, separated by spaces or commas (by default `opt_timeline opt_timeline_dev`): moves each one to the newest version. The dev subreddit then runs what's live until your next playtest replaces it.
+2. After Reddit approves it, **install** with your subreddits' names, separated by commas (by default `opt_timeline, opt_timeline_dev`): moves each one to the newest version. The dev subreddit then runs what's live until your next playtest replaces it.
 
 It needs one repository secret, `DEVVIT_AUTH_TOKEN`: your Devvit login, the contents of `~/.devvit/token` after `npx devvit login`. The login renews itself with a refresh token that is replaced on every renewal, so a copy goes stale as soon as your own CLI renews it (any `devvit` command after its short-lived access token has expired). So copy it again right before each run, with the [GitHub CLI](https://cli.github.com) (it reads the file without printing it):
 
