@@ -49,7 +49,7 @@ export const K = {
   lock: 'lock',
   /** JSON Thread[]: the megathreads moderators chose; unset = DEFAULT_THREADS */
   threads: 'threads',
-  /** hash: post id → title, for the mod menu and the post's Info tab */
+  /** hash: post id → title, for the mod menu and the post's Info page */
   titles: 'thread-titles',
   /** JSON Info: the moderators' announcement and links (mod-tools.ts) */
   info: 'info',

@@ -1,5 +1,5 @@
 // Mod tools: moderators choose which megathreads the app reads, and write an
-// announcement and links for the post's Info tab, all from the mod menu.
+// announcement and links for the post's Info page, all from the mod menu.
 // Menu items open forms (devvit.json "forms"); a form with a mistake comes
 // back with what was typed and what to fix.
 
@@ -165,7 +165,7 @@ function infoForm(values: InfoValues, error?: string): UiResponse {
     title: 'Announcement and links',
     description:
       error ??
-      'Shown in the post’s Info tab, to everyone who opens it. Changes show right away.',
+      'Shown in the post’s Info page, to everyone who opens it. Changes show right away.',
     acceptLabel: 'Save',
     fields: [
       {
@@ -209,12 +209,12 @@ export async function onFormInfo(values: InfoValues): Promise<UiResponse> {
   await redis.set(K.info, JSON.stringify(info))
   return toast(
     info.announcement || info.links.length
-      ? 'Saved. The post’s Info tab shows it now.'
-      : 'Saved. The Info tab now shows no announcement or links.',
+      ? 'Saved. The post’s Info page shows it now.'
+      : 'Saved. The Info page now shows no announcement or links.',
   )
 }
 
-/** The post's Info tab (GET /api/info). Nothing here where the app doesn't read. */
+/** The post's Info page (GET /api/info). Nothing here where the app doesn't read. */
 export async function getInfo(): Promise<InfoRsp> {
   if (await notHome()) return {announcement: '', links: [], threads: []}
   const info = await loadInfo()

@@ -1,5 +1,7 @@
-// The in-Reddit dashboard post: recent wait times and "where are you", plus an
-// Info tab with the moderators' announcement and links and the megathreads read.
+// The in-Reddit dashboard post. The numbers view: a type switch, a card per
+// processing kind (median wait, its likely range, case count), the pace line and
+// "where are you". The Info view (the title's Info button): the moderators'
+// announcement and links, the megathreads read and how to read the numbers.
 // Everything shown comes from the app's /api/stats (aggregate numbers only) and
 // /api/info; the filing date a visitor types stays in this page and is never sent.
 
@@ -10,72 +12,105 @@ import {
   type StatsRsp,
   type WaitGroup,
 } from '../shared/api.ts'
-import {pctWithin, quantileCI} from '../shared/wait-stats.ts'
+import {MIN_N, pctWithin, quantileCI} from '../shared/wait-stats.ts'
 
-/** The website: an archive of the earlier data, to 21 October 2026. */
-const ARCHIVE_URL = 'https://www.mdjain.com/opt-timeline'
-const KIND_LABELS: Record<WaitGroup['kind'], string> = {
+type Kind = WaitGroup['kind']
+
+const KIND_LABELS: Record<Kind, string> = {
   standard: 'Standard',
   premium: 'Premium from the start',
   upgraded: 'Upgraded to premium',
 }
-/** The table's row labels: an upgraded case's wait counts from the upgrade. */
-const ROW_LABELS: Record<WaitGroup['kind'], string> = {
-  ...KIND_LABELS,
-  upgraded: 'After upgrading to premium',
+/** The cards: an upgraded case's wait counts from the upgrade. */
+const CARDS: Record<Kind, {label: string; from: string}> = {
+  standard: {label: 'Standard', from: 'from filing'},
+  premium: {label: 'Premium', from: 'from filing'},
+  upgraded: {label: 'Upgraded', from: 'from upgrading'},
 }
-
-const TYPE_LABELS: Record<WaitGroup['type'], string> = {
-  OPT: 'initial OPT',
-  STEM: 'STEM OPT',
-}
+const KINDS = ['standard', 'premium', 'upgraded'] as const
 
 const $ = <T extends HTMLElement>(id: string): T =>
   document.getElementById(id) as T
 let stats: StatsRsp | undefined
-/** Shown under the title instead of the counts when there are no numbers to show. */
+/** Shown above the cards instead of the counts when there are no numbers to show. */
 let notice = 'Loading…'
 let type: WaitGroup['type'] = 'OPT'
 let view: 'numbers' | 'info' = 'numbers'
 let info: InfoRsp | undefined
 
-const KINDS = ['standard', 'premium', 'upgraded'] as const
-
-function group(kind: WaitGroup['kind']): number[] {
+function group(kind: Kind): number[] {
   return (
     stats?.groups.find(g => g.type === type && g.kind === kind)?.waits ?? []
   )
 }
 
-function cell(text: string, className?: string): HTMLTableCellElement {
-  const td = document.createElement('td')
-  td.textContent = text
-  if (className) td.className = className
-  return td
+const chosenKind = (): Kind => $<HTMLSelectElement>('kind').value as Kind
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag)
+  e.className = className
+  e.append(...children)
+  return e
 }
 
-function renderTable(): void {
-  const body = $<HTMLTableElement>('waits')
-    .tBodies[0] as HTMLTableSectionElement
-  body.replaceChildren()
-  for (const kind of KINDS) {
-    const waits = group(kind)
-    const median = quantileCI(waits, 0.5)
-    const tr = document.createElement('tr')
-    tr.append(cell(ROW_LABELS[kind]))
-    if (median) {
-      const td = cell(`${median.value} days`, 'median')
-      const ci = document.createElement('span')
-      ci.className = 'ci'
-      ci.textContent = `95% range ${median.lo}–${median.hi}`
-      td.append(' ', ci)
-      tr.append(td)
-    } else {
-      tr.append(cell('Too few cases'))
-    }
-    tr.append(cell(String(waits.length)))
-    body.append(tr)
-  }
+/**
+ * One card per processing kind. A card is a button that picks its kind in
+ * "Where are you?", and the kind picked there is the outlined card.
+ */
+function renderCards(): void {
+  $<HTMLDivElement>('cards').replaceChildren(
+    ...KINDS.map(kind => {
+      const waits = group(kind)
+      const median = quantileCI(waits, 0.5)
+      const {label, from} = CARDS[kind]
+      const value = median
+        ? el(
+            'span',
+            'value',
+            String(median.value),
+            el('small', '', median.value === 1 ? 'day' : 'days'),
+          )
+        : el('span', 'value none', '—')
+      const mine = kind === chosenKind()
+      const card = el(
+        'button',
+        mine ? 'card mine' : 'card',
+        el('span', 'part', el('span', 'kind', label), el('span', 'from', from)),
+        el(
+          'span',
+          'part',
+          value,
+          el(
+            'span',
+            'range',
+            median ? `likely ${median.lo}–${median.hi}` : 'too few cases',
+          ),
+          el('span', 'count', `${waits.length} cases`),
+        ),
+      )
+      card.type = 'button'
+      card.setAttribute('aria-pressed', String(mine))
+      card.setAttribute(
+        'aria-label',
+        median
+          ? `${KIND_LABELS[kind]}: median ${median.value} days ${from}, 95% range ${median.lo} to ${median.hi}, ${waits.length} cases`
+          : `${KIND_LABELS[kind]}: too few cases (${waits.length})`,
+      )
+      card.addEventListener('click', () => {
+        $<HTMLSelectElement>('kind').value = kind
+        renderCards()
+        renderPosition()
+        $<HTMLDivElement>('cards')
+          .querySelector<HTMLButtonElement>('.mine')
+          ?.focus()
+      })
+      return card
+    }),
+  )
 }
 
 /** "May 2": no year, to fit a phone's width (the dates are within a year of now). */
@@ -115,8 +150,10 @@ function daysSince(iso: string): number {
 
 function renderPosition(): void {
   const out = $<HTMLParagraphElement>('position')
-  const kind = $<HTMLSelectElement>('kind').value as WaitGroup['kind']
-  // An upgraded case is compared from its upgrade, like the table's row.
+  const meter = $<HTMLDivElement>('meter')
+  meter.hidden = true
+  const kind = chosenKind()
+  // An upgraded case is compared from its upgrade, like its card.
   const upgraded = kind === 'upgraded'
   $<HTMLSpanElement>('filed-label').textContent = upgraded
     ? 'Upgraded on'
@@ -143,13 +180,17 @@ function renderPosition(): void {
     return
   }
   const pct = pctWithin(waits, days)
-  // "recent": approved in the window the subtitle states
+  // "recent": approved in the window the counts line states
   out.textContent = upgraded
     ? `${waited} ${pct}% of ${waits.length} recent upgraded cases were approved within ${days} days of upgrading; half within ${median.value}.`
     : `${waited} ${pct}% of ${waits.length} recent comparable cases took ${days} days or less; half took ${median.value} or less.`
+  // The share of recent cases approved within your wait, as a bar.
+  meter.hidden = false
+  meter.title = `${pct}% of recent cases`
+  ;(meter.firstElementChild as HTMLElement).style.width = `${pct}%`
 }
 
-/** The selected type's case count, so it adds up to the table's Cases column. */
+/** The selected type's case count (adds up to the cards') and when it was read. */
 function renderSub(): void {
   const sub = $<HTMLParagraphElement>('sub')
   if (!stats || notice) {
@@ -158,7 +199,10 @@ function renderSub(): void {
   }
   const n = KINDS.reduce((sum, kind) => sum + group(kind).length, 0)
   const updated = stats.readAt ? updatedET(stats.readAt) : 'not yet'
-  sub.textContent = `${n} ${TYPE_LABELS[type]} cases approved in the last ${stats.windowDays} days. Updated ${updated}.`
+  sub.replaceChildren(
+    el('span', '', `${n} cases approved in the last ${stats.windowDays} days`),
+    el('span', '', `Updated ${updated}`),
+  )
 }
 
 /** A link that opens through Reddit (the post can't open pages itself). */
@@ -173,59 +217,103 @@ function link(text: string, url: string): HTMLAnchorElement {
   return a
 }
 
-function item(...children: (Node | string)[]): HTMLLIElement {
-  const li = document.createElement('li')
-  li.append(...children)
-  return li
+const item = (...children: (Node | string)[]): HTMLLIElement =>
+  el('li', '', ...children)
+
+/** "r/f1visa", or the thread's title where two threads share a subreddit. */
+function threadName(
+  t: InfoRsp['threads'][number],
+  all: InfoRsp['threads'],
+): string {
+  return all.filter(u => u.subreddit === t.subreddit).length > 1
+    ? t.title
+    : `r/${t.subreddit}`
 }
 
 function renderInfo(): void {
-  if (!info) return
+  $<HTMLSpanElement>('window').textContent = String(stats?.windowDays ?? 60)
+  $<HTMLSpanElement>('min-n').textContent = String(MIN_N)
   const announcement = $<HTMLParagraphElement>('announcement')
-  announcement.textContent = info.announcement
-  announcement.hidden = !info.announcement
+  announcement.textContent = info?.announcement ?? ''
+  announcement.hidden = !info?.announcement
   const links = $<HTMLUListElement>('links')
-  links.replaceChildren(...info.links.map(l => item(link(l.label, l.url))))
-  links.hidden = !info.links.length
-  $<HTMLDivElement>('news').hidden = !info.announcement && !info.links.length
+  links.replaceChildren(
+    ...(info?.links ?? []).map(l => item(link(l.label, l.url))),
+  )
+  links.hidden = !info?.links.length
+  $<HTMLDivElement>('news').hidden = announcement.hidden && links.hidden
+  // The megathreads read (none where the app doesn't read: getInfo returns no
+  // threads there): a card with how to add yours, or one line when short of
+  // room (fitInfo picks).
+  const threads = info?.threads ?? []
   $<HTMLUListElement>('threads').replaceChildren(
-    ...info.threads.map(t => {
-      const sub = document.createElement('span')
-      sub.className = 'sub-name'
-      sub.textContent = `r/${t.subreddit}`
-      // subreddit first: a long title is cut short on one line, not the name
-      return item(sub, ' ', link(t.title, t.url))
-    }),
+    ...threads.map(t =>
+      item(
+        el('span', 'sub-name', `r/${t.subreddit}`),
+        ' ',
+        link(t.title, t.url),
+      ),
+    ),
+  )
+  const source = $<HTMLParagraphElement>('source')
+  const named: (Node | string)[] = []
+  threads.forEach((t, i) => {
+    if (i > 0) named.push(i === threads.length - 1 ? ' and ' : ', ')
+    const a = link(threadName(t, threads), t.url)
+    a.title = t.title
+    named.push(a)
+  })
+  source.replaceChildren(
+    'From the top-level comments in the ',
+    ...named,
+    threads.length > 1 ? ' megathreads' : ' megathread',
+    ', read daily. Post yours there and edit it once approved.',
   )
 }
 
 /**
- * A long announcement can outgrow the post's 512 px on a phone: then the Info
- * tab's own content scrolls, while the title, tabs and footer stay in view.
+ * Info shows all it has when that fits the post's 512 px. When an announcement
+ * makes it too tall, "Add your timeline" drops its example comment, then its
+ * how-to paragraph, then shrinks to one line; past that, only Info's content
+ * scrolls, while the title and footer stay in view.
  */
 function fitInfo(): void {
   const section = $<HTMLElement>('info')
+  const contribute = $<HTMLDivElement>('contribute')
+  const source = $<HTMLParagraphElement>('source')
+  const lead = $<HTMLParagraphElement>('lead')
+  const example = $<HTMLPreElement>('example')
+  const threads = !!info?.threads.length
   section.style.maxHeight = ''
+  contribute.hidden = !threads
+  lead.hidden = false
+  example.hidden = false
+  source.hidden = true
   if (view !== 'info') return
-  const over = document.documentElement.scrollHeight - window.innerHeight
-  if (over > 0)
-    section.style.maxHeight = `${Math.max(section.clientHeight - over, 120)}px`
+  const over = () => document.documentElement.scrollHeight - window.innerHeight
+  if (over() > 0) example.hidden = true
+  if (over() > 0) lead.hidden = true
+  if (over() > 0 && threads) {
+    contribute.hidden = true
+    source.hidden = false
+  }
+  const left = over()
+  // one more pixel: layout heights have fractions that scrollHeight rounds up
+  if (left > 0)
+    section.style.maxHeight = `${Math.max(section.clientHeight - left - 1, 120)}px`
 }
 
 function render(): void {
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
-    b.setAttribute(
-      'aria-selected',
-      String(
-        b.dataset.view === 'info'
-          ? view === 'info'
-          : view === 'numbers' && b.dataset.type === type,
-      ),
-    )
-  $<HTMLDivElement>('numbers').hidden = view !== 'numbers'
-  $<HTMLElement>('info').hidden = view !== 'info'
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.seg button'))
+    b.setAttribute('aria-selected', String(b.dataset.type === type))
+  const open = view === 'info'
+  const toggle = $<HTMLButtonElement>('info-toggle')
+  toggle.setAttribute('aria-expanded', String(open))
+  $<HTMLSpanElement>('info-label').textContent = open ? 'Close' : 'Info'
+  $<HTMLDivElement>('numbers').hidden = open
+  $<HTMLElement>('info').hidden = !open
   renderSub()
-  renderTable()
+  renderCards()
   renderPace()
   renderPosition()
   renderInfo()
@@ -259,7 +347,7 @@ async function load(): Promise<void> {
   render()
 }
 
-/** The Info tab appears once there's something to show in it. */
+/** The moderators' announcement and links, and the threads read. */
 async function loadInfo(): Promise<void> {
   try {
     const rsp = await fetch(`/${Endpoint.GetInfo}`)
@@ -268,31 +356,34 @@ async function loadInfo(): Promise<void> {
   } catch {
     return
   }
-  const tab = document.querySelector<HTMLButtonElement>(
-    '.tabs button[data-view="info"]',
-  )
-  if (!tab) return
-  tab.hidden = !info.threads.length && !info.announcement && !info.links.length
-  // A dot on the tab when there's an announcement to read.
-  tab.classList.toggle('dot', !!info.announcement)
   renderInfo()
   fitInfo()
 }
 
-for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
+for (const b of document.querySelectorAll<HTMLButtonElement>('.seg button'))
   b.addEventListener('click', () => {
-    if (b.dataset.view === 'info') view = 'info'
-    else {
-      view = 'numbers'
-      type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'
-    }
+    type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'
     render()
   })
+$<HTMLButtonElement>('info-toggle').addEventListener('click', () => {
+  view = view === 'info' ? 'numbers' : 'info'
+  render()
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && view === 'info') {
+    view = 'numbers'
+    render()
+  }
+})
 $<HTMLInputElement>('filed').addEventListener('input', renderPosition)
-$<HTMLSelectElement>('kind').addEventListener('change', renderPosition)
-$<HTMLButtonElement>('full').addEventListener('click', () =>
-  navigateTo(ARCHIVE_URL),
-)
+$<HTMLSelectElement>('kind').addEventListener('change', () => {
+  renderCards()
+  renderPosition()
+})
+$<HTMLAnchorElement>('archive').addEventListener('click', e => {
+  e.preventDefault()
+  navigateTo($<HTMLAnchorElement>('archive').href)
+})
 window.addEventListener('resize', fitInfo)
 void load()
 void loadInfo()

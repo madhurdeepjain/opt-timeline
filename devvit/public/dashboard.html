@@ -9,21 +9,32 @@
   </head>
   <body>
     <main id="app">
-      <h1>How long is OPT / STEM OPT taking right now?</h1>
-      <p class="sub" id="sub">Loading…</p>
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-type="OPT" aria-selected="true">Initial OPT</button>
-        <button type="button" role="tab" data-type="STEM" aria-selected="false">STEM OPT</button>
-        <button type="button" role="tab" data-view="info" aria-selected="false" hidden>Info</button>
-      </div>
-      <div id="numbers">
-        <table id="waits" aria-label="Median days to approval: from filing, or from the upgrade for upgraded cases">
-          <thead>
-            <tr><th>Processing</th><th>Median wait</th><th>Cases</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p id="pace" class="pace" hidden></p>
+      <header class="top">
+        <h1>How long is OPT / STEM OPT taking right now?</h1>
+        <!-- Info is a page of its own, not a third type: a different control from the type switch -->
+        <button type="button" id="info-toggle" class="info-toggle" aria-controls="info" aria-expanded="false">
+          <svg class="i-open" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M10 9v5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+            <circle cx="10" cy="6.2" r="1.1" fill="currentColor" />
+          </svg>
+          <svg class="i-close" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+          <span id="info-label">Info</span>
+        </button>
+      </header>
+
+      <div id="numbers" class="view">
+        <div class="seg" role="tablist" aria-label="Application type">
+          <button type="button" role="tab" data-type="OPT" aria-selected="true">Initial OPT</button>
+          <button type="button" role="tab" data-type="STEM" aria-selected="false">STEM OPT</button>
+        </div>
+        <div class="figures">
+          <p class="sub" id="sub">Loading…</p>
+          <div id="cards" class="cards"></div>
+          <p id="pace" class="pace" hidden></p>
+        </div>
         <section class="you">
           <h2>Where are you?</h2>
           <div class="row">
@@ -38,20 +49,56 @@
             </label>
           </div>
           <p id="position" class="position"></p>
+          <div id="meter" class="meter" hidden><span></span></div>
         </section>
       </div>
-      <section id="info" class="info" hidden>
-        <div id="news" class="news">
+
+      <section id="info" class="view info" hidden>
+        <div id="news" class="news" hidden>
           <p id="announcement" class="announcement"></p>
           <ul id="links" class="links"></ul>
         </div>
-        <h2>Where the numbers come from</h2>
-        <ul id="threads" class="threads"></ul>
-        <p class="note">Post yours as a top-level comment in one of these, and edit it when you’re approved.</p>
+        <!-- in the announcement's place when there's none: where and how to add yours -->
+        <div id="contribute" class="block" hidden>
+          <h2>Add your timeline</h2>
+          <p id="lead" class="lead">
+            Post a top-level comment like this in one of these megathreads, and add Date Approved once you’re approved.
+            Upgraded? Write “Premium Processing: Upgraded on” and the date.
+          </p>
+          <!-- what the parser reads (checked against parseComment) -->
+          <pre id="example" class="example">
+Type: Initial OPT
+Premium Processing: No
+Date Applied: 06/02/2026
+Date Approved: 12/01/2026</pre
+          >
+          <ul id="threads" class="threads"></ul>
+        </div>
+        <div class="block">
+          <h2>Reading the numbers</h2>
+          <ul class="how">
+            <li>
+              <strong>Median:</strong> half the cases approved in the last <span id="window">60</span> days waited this
+              long or less.
+            </li>
+            <li>
+              <strong>Likely:</strong> the median’s 95% range. Under <span id="min-n">20</span> cases there’s too
+              little to go on.
+            </li>
+            <li>
+              <strong>Filed around:</strong> the median filing date of the latest standard approvals.
+            </li>
+          </ul>
+          <!-- the megathreads read, in one line, when the announcement takes the top -->
+          <p id="source" class="note" hidden></p>
+        </div>
       </section>
+
       <footer>
         <p>Self-reported on Reddit. Not official USCIS data or legal advice.</p>
-        <button type="button" id="full" title="Earlier data, to 21 October 2026">Archive</button>
+        <a id="archive" href="https://www.mdjain.com/opt-timeline" title="Earlier data, to 21 October 2026"
+          >Archive</a
+        >
       </footer>
     </main>
   </body>

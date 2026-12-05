@@ -6,7 +6,12 @@
   --body: #4d4f46;
   --mute: #6c6e63;
   --hairline: #bfc1b7;
+  --track: #dcdfd2;
   --primary: #f7a501;
+  --on-primary: #23251d;
+  --radius: 10px;
+  /* the smallest gap between a view's parts; spare height is added to it */
+  --gap: 12px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,6 +22,7 @@
     --body: #c8c9c2;
     --mute: #888981;
     --hairline: #3a3c34;
+    --track: #33352d;
   }
 }
 * {
@@ -32,107 +38,217 @@ body {
     "Segoe UI",
     sans-serif;
 }
+/*
+ * The post is a fixed 512 px frame. main fills it: the title on top, the
+ * footer at the bottom, and the open view in between, which spreads any spare
+ * height between its parts (justify-content) instead of leaving it at the end.
+ */
 main {
   max-width: 640px;
+  min-height: 100vh;
   margin: 0 auto;
   padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
 }
 h1 {
   margin: 0;
   font-size: 20px;
   line-height: 1.25;
   color: var(--ink);
+  text-wrap: balance;
 }
 h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0 0 6px;
+  font-size: 14px;
   color: var(--ink);
 }
-.sub {
-  margin: 2px 0 8px;
-  color: var(--mute);
-  font-size: 12px;
+/* No one-word last lines (ignored by browsers without it) */
+p,
+li {
+  text-wrap: pretty;
 }
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
+a {
+  color: var(--ink);
 }
 button {
   font: inherit;
+  color: var(--ink);
   white-space: nowrap;
   cursor: pointer;
-  border: 1px solid var(--hairline);
-  background: var(--card);
-  color: var(--ink);
-  border-radius: 999px;
-  padding: 4px 12px;
 }
-.tabs button[aria-selected="true"] {
+
+/* ── Title and the Info button ─────────────────────────────────────────────── */
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.info-toggle {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+}
+.info-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+.info-toggle .i-close,
+.info-toggle[aria-expanded="true"] .i-open {
+  display: none;
+}
+.info-toggle[aria-expanded="true"] .i-close {
+  display: block;
+}
+
+/* ── Views ─────────────────────────────────────────────────────────────────── */
+.view {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.view[hidden] {
+  display: none;
+}
+
+/* ── Numbers: the type switch ──────────────────────────────────────────────── */
+.seg {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+}
+.seg button {
+  flex: 1;
+  padding: 5px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--body);
+}
+.seg button[aria-selected="true"] {
   background: var(--primary);
-  border-color: var(--primary);
-  color: #23251d;
+  color: var(--on-primary);
   font-weight: 600;
 }
-table {
-  width: 100%;
-  /* separate, not collapse: a collapsed table ignores border-radius */
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
+
+/* ── Numbers: the counts, a card per processing kind, the pace line ────────── */
+/* Spare height: half makes the cards taller, half goes above "Where are you?" */
+.figures {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
-th,
-td {
-  text-align: left;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--hairline);
+.figures::after {
+  content: "";
+  flex: 1 0 0;
 }
-th {
+.sub {
+  /* the count, and when it was read: side by side, or stacked when narrow */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  margin: 0 0 8px;
   font-size: 12px;
   color: var(--mute);
-  font-weight: 500;
 }
-tr:last-child td {
-  border-bottom: none;
+.cards {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
-/* Cases: numbers line up on the right */
-th:last-child,
-td:last-child {
-  text-align: right;
+.card {
+  /* a button: picks its kind in "Where are you?" */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between; /* the kind on top, the numbers at the bottom */
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+}
+.card:hover {
+  border-color: var(--mute);
+}
+.card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* the kind chosen in "Where are you?" */
+.card.mine {
+  border-color: var(--primary);
+}
+.part {
+  display: flex;
+  flex-direction: column;
+}
+.kind {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.from,
+.range,
+.count {
+  font-size: 12px;
+  color: var(--mute);
+}
+.value {
+  margin: 8px 0 2px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-td.median {
-  color: var(--ink);
-  font-weight: 600;
+.value small {
+  margin-left: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--body);
 }
-.ci {
-  /* beside the median when it fits, else below it (a space, not a margin, so it isn't indented there) */
-  display: inline-block;
-  white-space: nowrap;
-  font-weight: 400;
-  font-size: 12px;
+.value.none {
   color: var(--mute);
 }
 .pace {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 12px;
   color: var(--mute);
 }
 .pace strong {
   color: var(--ink);
 }
+
+/* ── Numbers: where are you? ───────────────────────────────────────────────── */
 .you {
-  margin-top: 10px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: var(--card);
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  /* side by side at any width: the menu shrinks before the row would wrap */
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  justify-content: start;
   gap: 12px;
 }
 label {
@@ -144,149 +260,215 @@ label {
 }
 input,
 select {
+  max-width: 100%;
+  height: 2.1em; /* the date field's own height, so the two line up */
+  padding: 4px 6px;
   font: inherit;
   color: var(--ink);
   background: var(--canvas);
   border: 1px solid var(--hairline);
   border-radius: 6px;
-  padding: 4px 6px;
-  height: 2.1em; /* the date field's own height, so the two line up */
 }
 .position {
   margin: 8px 0 0;
   color: var(--ink);
 }
-footer {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--mute);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-footer p {
-  margin: 0;
-}
-/* Info tab: the moderators' announcement and links, and the threads read */
-.tabs button.dot::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
+/* how far along recent cases your wait is */
+.meter {
   height: 6px;
-  margin-left: 6px;
-  border-radius: 50%;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.meter span {
+  display: block;
+  height: 100%;
   background: var(--primary);
-  vertical-align: middle;
 }
-.tabs button.dot[aria-selected="true"]::after {
-  background: #23251d;
-}
+
+/* ── Info ──────────────────────────────────────────────────────────────────── */
 .info {
+  justify-content: space-between; /* spare height between the sections */
   overflow-y: auto; /* only when fitInfo() caps its height */
-}
-.info a {
-  color: var(--ink);
 }
 .news {
   padding: 10px 12px;
-  margin-bottom: 10px;
   background: var(--card);
   border: 1px solid var(--hairline);
   border-left: 3px solid var(--primary);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .announcement {
   margin: 0;
   color: var(--ink);
   white-space: pre-line;
 }
-.links,
-.threads {
+.how {
   margin: 0;
   padding-left: 18px;
+}
+/* the moderators' links: a wrapping row, not a list, to leave room */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .announcement + .links {
   margin-top: 6px;
 }
-.links li,
+.how li,
 .threads li {
   margin: 2px 0;
 }
+.lead {
+  margin: 0 0 6px;
+}
+/* an example comment, in the template's own words */
+.example {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  font:
+    12px / 1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  overflow-x: auto;
+}
 .threads {
-  padding-left: 0;
-  list-style: none; /* the overflow clipping would hide the bullets */
+  margin: 0;
+  padding: 0;
+  list-style: none; /* the overflow clipping would hide bullets */
 }
 .threads li {
-  /* one line each; a long title is cut short */
+  /* one line each; a long title is cut short, the subreddit first */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sub-name,
-.note {
+.sub-name {
   font-size: 12px;
   color: var(--mute);
 }
+.how strong {
+  color: var(--ink);
+}
 .note {
-  margin: 6px 0 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute);
 }
-/* Wider windows: the 512 px frame has room to spare, so give the sections more air (keep the tallest state, a date entered, under 512 px). */
+.how + .note {
+  margin-top: 6px;
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────────── */
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--mute);
+}
+footer p {
+  margin: 0;
+}
+footer a {
+  white-space: nowrap;
+}
+
+/* Wider windows: more room across, so larger numbers and the type switch at its own width. */
 @media (min-width: 640px) {
-  .sub,
-  .tabs {
-    margin-bottom: 12px;
+  .seg {
+    align-self: flex-start;
   }
-  th,
-  td {
-    padding: 8px 10px;
+  .seg button {
+    padding: 5px 18px;
   }
-  .pace {
-    margin-top: 8px;
+  .card {
+    padding: 12px 14px;
   }
-  .you {
-    margin-top: 14px;
+  .value {
+    font-size: 30px;
   }
-  footer {
-    margin-top: 14px;
+  /* Info: room to spare, so its sections are cards */
+  .block {
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+  }
+  .block .example {
+    background: var(--canvas); /* inside a card here */
+  }
+  .block h2 {
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+  .how li,
+  .threads li {
+    margin: 3px 0;
   }
 }
-/* Phones and narrow windows (below main's 640 px): the post is at most 512 px tall, so tighten until it fits without scrolling. */
+/* Phones and narrow windows: tighter, so the busiest state (a date entered) fits 512 px. */
 @media (max-width: 639px) {
+  :root {
+    --gap: 8px;
+  }
   body {
     font-size: 13px;
   }
   main {
     padding: 8px 12px;
   }
-  .tabs {
-    margin-bottom: 6px;
-  }
-  .you {
-    margin-top: 8px;
-  }
   h1 {
     font-size: 16px;
   }
-  th,
-  td {
-    padding: 4px 8px;
+  .info-toggle {
+    height: 28px;
+    padding: 0 10px 0 7px;
+    font-size: 12px;
   }
-  .ci,
+  .seg button {
+    padding: 4px 12px;
+  }
+  .cards {
+    gap: 6px;
+  }
+  .card {
+    padding: 8px 9px;
+  }
+  .kind {
+    font-size: 12px;
+  }
+  .from,
+  .range,
+  .count,
   .pace {
     font-size: 11px;
   }
-  .you {
-    padding: 8px 10px;
+  .value {
+    margin-top: 6px;
+    font-size: 22px;
   }
-  .you h2 {
-    display: none; /* the box and its prompt explain themselves; the space is needed */
+  .value small {
+    font-size: 12px;
+  }
+  .you {
+    padding: 10px 12px;
   }
   .row {
     gap: 8px;
   }
   footer {
-    margin-top: 8px;
     font-size: 11px;
   }
 }

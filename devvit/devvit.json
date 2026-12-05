@@ -58,7 +58,7 @@
       },
       {
         "label": "[OPT Timeline] Announcement and links",
-        "description": "Edit what the post's Info tab shows.",
+        "description": "Edit what the post's Info page shows.",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/on/menu/info"

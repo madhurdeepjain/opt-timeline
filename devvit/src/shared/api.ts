@@ -43,10 +43,10 @@ export type StatsRsp = {
   pace?: Pace[]
 }
 
-/** A link moderators add to the post's Info tab. */
+/** A link moderators add to the post's Info page. */
 export type Link = {label: string; url: string}
 
-/** The post's Info tab: what moderators wrote, and where the numbers come from. */
+/** The post's Info page: what moderators wrote, and where the numbers come from. */
 export type InfoRsp = {
   /** plain text, possibly several lines; '' for none */
   announcement: string
@@ -64,7 +64,7 @@ export const Endpoint = {
   OnMenuRestart: 'internal/on/menu/restart',
   OnMenuAcceptDrop: 'internal/on/menu/accept-drop',
   OnMenuCreatePost: 'internal/on/menu/create-post',
-  /** Mod tools (mod-tools.ts): the megathreads read, and the Info tab. */
+  /** Mod tools (mod-tools.ts): the megathreads read, and the Info page. */
   OnMenuThreads: 'internal/on/menu/threads',
   OnMenuReadThis: 'internal/on/menu/read-this',
   OnMenuInfo: 'internal/on/menu/info',
