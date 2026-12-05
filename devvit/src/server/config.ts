@@ -1,19 +1,25 @@
 import type {T3} from '@devvit/web/shared'
 
 /**
- * The megathreads the app reads: only the current ones, where new timelines
- * are posted (the post's numbers use approvals from the last 60 days). To
- * change them, see "Adding a new Reddit thread" in CLAUDE.md; the website's
- * notice lists them too (APP_THREAD_IDS in dashboard/src/components/archive-notice.tsx).
+ * The megathreads a new installation reads until a moderator changes the list
+ * from the mod menu ("Megathreads", or "Read this megathread" on a post; the
+ * list then lives in Redis, sync.ts threads()). Only the current ones are
+ * worth reading: the post's numbers use approvals from the last 60 days. The
+ * website's notice names them by hand (APP_THREAD_IDS in
+ * dashboard/src/components/archive-notice.tsx).
  */
-export const THREADS: readonly {postId: T3; subreddit: string}[] = [
+export const DEFAULT_THREADS: readonly {postId: T3; subreddit: string}[] = [
   {postId: 't3_1r6p9k0', subreddit: 'f1visa'}, // Spring/Summer 2026
   {postId: 't3_1qz1n7j', subreddit: 'USCIS'}, // 2026
 ]
 
+/** At most this many megathreads at once, so a daily read stays well under a day. */
+export const MAX_THREADS = 6
+
 /**
- * Threads the app used to read. The next read deletes what it kept from them
- * (sync.ts startCycle), so nothing lingers until it would expire.
+ * Threads the app used to read before the list moved to the mod menu. The next
+ * read deletes what it kept from them (sync.ts startCycle) unless a moderator
+ * has added one back; a thread removed from the mod menu is deleted at once.
  */
 export const RETIRED_THREADS: readonly T3[] = [
   't3_1i6230k', // r/USCIS 2025

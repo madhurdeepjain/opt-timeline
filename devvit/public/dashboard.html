@@ -14,28 +14,40 @@
       <div class="tabs" role="tablist">
         <button type="button" role="tab" data-type="OPT" aria-selected="true">Initial OPT</button>
         <button type="button" role="tab" data-type="STEM" aria-selected="false">STEM OPT</button>
+        <button type="button" role="tab" data-view="info" aria-selected="false" hidden>Info</button>
       </div>
-      <table id="waits" aria-label="Median days to approval: from filing, or from the upgrade for upgraded cases">
-        <thead>
-          <tr><th>Processing</th><th>Median wait</th><th>Cases</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <p id="pace" class="pace" hidden></p>
-      <section class="you">
-        <h2>Where are you?</h2>
-        <div class="row">
-          <label><span id="filed-label">Filed on</span> <input type="date" id="filed" /></label>
-          <label
-            >Processing
-            <select id="kind">
-              <option value="standard">Standard</option>
-              <option value="premium">Premium from the start</option>
-              <option value="upgraded">Upgraded to premium</option>
-            </select>
-          </label>
+      <div id="numbers">
+        <table id="waits" aria-label="Median days to approval: from filing, or from the upgrade for upgraded cases">
+          <thead>
+            <tr><th>Processing</th><th>Median wait</th><th>Cases</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="pace" class="pace" hidden></p>
+        <section class="you">
+          <h2>Where are you?</h2>
+          <div class="row">
+            <label><span id="filed-label">Filed on</span> <input type="date" id="filed" /></label>
+            <label
+              >Processing
+              <select id="kind">
+                <option value="standard">Standard</option>
+                <option value="premium">Premium from the start</option>
+                <option value="upgraded">Upgraded to premium</option>
+              </select>
+            </label>
+          </div>
+          <p id="position" class="position"></p>
+        </section>
+      </div>
+      <section id="info" class="info" hidden>
+        <div id="news" class="news">
+          <p id="announcement" class="announcement"></p>
+          <ul id="links" class="links"></ul>
         </div>
-        <p id="position" class="position"></p>
+        <h2>Where the numbers come from</h2>
+        <ul id="threads" class="threads"></ul>
+        <p class="note">Post yours as a top-level comment in one of these, and edit it when you’re approved.</p>
       </section>
       <footer>
         <p>Self-reported on Reddit. Not official USCIS data or legal advice.</p>

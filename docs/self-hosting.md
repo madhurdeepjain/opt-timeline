@@ -8,7 +8,7 @@ The live part of the project is a Reddit app: it reads the megathreads on Reddit
 
 ## 1. Reddit app
 
-The app in `devvit/` reads the megathreads listed in `devvit/src/server/config.ts`, extracts the timelines, merges each author's posts into one record per application, and keeps the result in its own Redis storage. Its dashboard post shows current wait times from those records. Nothing leaves Reddit. `devvit/readme.md` describes it for Reddit's reviewers and moderators.
+The app in `devvit/` reads the megathreads its moderators choose from the mod menu (a new installation starts with the ones in `devvit/src/server/config.ts`), extracts the timelines, merges each author's posts into one record per application, and keeps the result in its own Redis storage. Its dashboard post shows current wait times from those records. Nothing leaves Reddit. `devvit/readme.md` describes it for Reddit's reviewers and moderators.
 
 1. Make it yours:
    - `name` in `devvit/devvit.json` must be unique on Reddit.
@@ -31,7 +31,7 @@ The app in `devvit/` reads the megathreads listed in `devvit/src/server/config.t
 
    Unlisted installations then stay idle and their dashboard post points to the first name listed.
 4. The scheduler runs every 5 minutes. Each run reads for about 20 seconds (Devvit documents a 30-second limit per request) and saves its progress, so a full read of every thread takes about an hour; a new read starts 20 hours after the last one began. Between reads, runs just check that nothing is due and stop.
-5. When the first read has finished ("Sync status" in the subreddit menu says so), use "Create dashboard post". Moderators also get: run now, restart the read, and accept a big drop (a thread whose read comes back with far fewer timelines than last time keeps last time's unless told otherwise).
+5. When the first read has finished ("Sync status" in the subreddit menu says so), use "Create dashboard post". Moderators also get: which megathreads to read ("Megathreads", or "Read this megathread" in a post's menu), the announcement and links in the post's Info tab, run now, restart the read, and accept a big drop (a thread whose read comes back with far fewer timelines than last time keeps last time's unless told otherwise).
 6. When it works, `npm run publish` uploads a version for Reddit's review (unlisted by default; reviews take a few business days). For people to see the post, the subreddit has to be public.
 
 People who want to be left out without deleting their comment can be added to the `excludedComments` setting (links or ids, separated by spaces or commas). Keep that list out of the repository: it would point at them.
@@ -62,7 +62,7 @@ Use the project's *publishable* key (`sb_publishable_…`): it ships in the brow
 
 The app reads only the current megathreads: its numbers use approvals from the last 60 days, which are posted in the current threads.
 
-1. Add it to `THREADS` in `devvit/src/server/config.ts` (post ID and subreddit). A thread it replaces moves to `RETIRED_THREADS` in the same file; the next read deletes what the app kept from it.
+1. A moderator adds it from the subreddit's mod menu: "Megathreads" (paste its full link, with `/comments/` in it) or "Read this megathread" in the thread's own post menu. Removing an old thread there deletes what the app kept from it. Keep the old one while its applicants are still being approved. No new app version is needed; `DEFAULT_THREADS` in `devvit/src/server/config.ts` is only what a new installation starts with.
 2. The website's notice names the app's threads: add a matching entry to `THREAD_OPTIONS` in `dashboard/src/lib/types.ts` and its ID to `APP_THREAD_IDS` in `dashboard/src/components/archive-notice.tsx`.
 
 ## Deploying changes

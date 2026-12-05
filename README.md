@@ -46,7 +46,7 @@ Medians come with a 95% confidence interval and the number of cases behind them.
 devvit/      Reddit app (TypeScript): read → parse → merge each author's posts → dashboard post
   src/server/parser.ts   the interesting part: free-form comment → structured record
   src/server/sync.ts     resumable read of each thread, kept in the app's storage
-  src/server/config.ts   which threads to read
+  src/server/config.ts   default threads (moderators change them from the mod menu)
   src/client/            the dashboard post's page
   patches/               a fix to Devvit's comment listing (see CLAUDE.md)
 dashboard/   Next.js archive website. src/lib/wait-stats.ts holds the wait-time math (shared with the post)

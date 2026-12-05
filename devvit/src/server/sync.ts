@@ -23,13 +23,13 @@ import {context, reddit, redis, settings} from '@devvit/web/server'
 import type {T1, T3} from '@devvit/web/shared'
 import {
   CYCLE_INTERVAL_MS,
+  DEFAULT_THREADS,
   GONE_RECHECK_DAYS,
   LOOKUP_CONCURRENCY,
   READ_PASSES,
   REDIS_TTL_SECONDS,
   RETIRED_THREADS,
   RUN_BUDGET_MS,
-  THREADS,
 } from './config.ts'
 import {
   type AppRecord,
@@ -45,8 +45,14 @@ import {
 } from './records.ts'
 
 // ── Redis layout ──────────────────────────────────────────────────────────────
-const K = {
+export const K = {
   lock: 'lock',
+  /** JSON Thread[]: the megathreads moderators chose; unset = DEFAULT_THREADS */
+  threads: 'threads',
+  /** hash: post id → title, for the mod menu and the post's Info tab */
+  titles: 'thread-titles',
+  /** JSON Info: the moderators' announcement and links (mod-tools.ts) */
+  info: 'info',
   /** hash: startedAt, readAt (all threads done), records, force, note */
   cycle: 'cycle',
   /** "<ISO time> <message>" of the last failed run; cleared by a successful one */
@@ -151,6 +157,80 @@ export async function notHome(): Promise<string | undefined> {
   if (!homes.length || homes.includes(context.subredditName.toLowerCase()))
     return undefined
   return `This installation (r/${context.subredditName}) isn't listed in the limitReadingTo setting (${homes.map(h => `r/${h}`).join(', ')}); it doesn't read.`
+}
+
+// ── Which threads ─────────────────────────────────────────────────────────────
+
+export type Thread = {postId: T3; subreddit: string}
+
+/** The megathreads this installation reads, in the order moderators added them. */
+export async function threads(): Promise<Thread[]> {
+  const json = await redis.get(K.threads)
+  return json ? (JSON.parse(json) as Thread[]) : [...DEFAULT_THREADS]
+}
+
+export const threadUrl = (t: Thread): string =>
+  `https://www.reddit.com/r/${t.subreddit}/comments/${t.postId.slice(3)}/`
+
+/** The thread's title, fetched once and kept (a fallback if Reddit can't say). */
+export async function threadTitle(t: Thread): Promise<string> {
+  const kept = await redis.hGet(K.titles, t.postId)
+  if (kept) return kept
+  try {
+    const {title} = await reddit.getPostById(t.postId)
+    await redis.hSet(K.titles, {[t.postId]: title})
+    return title
+  } catch {
+    return `r/${t.subreddit} megathread`
+  }
+}
+
+/** Everything kept for a thread: records, edit fingerprints, deleted ids, read progress. */
+async function dropThread(t: T3): Promise<void> {
+  await redis.del(
+    K.thread(t),
+    K.ids(t),
+    K.seen(t),
+    K.next(t),
+    K.posts(t),
+    K.knownNext(t),
+    K.known(t),
+    K.gone(t),
+  )
+  await redis.hDel(K.titles, [t])
+}
+
+/**
+ * Replace the list of megathreads (mod tools). What the app kept from a removed
+ * thread is deleted at once and the post's numbers drop it; an added thread is
+ * read by the next scheduled runs, without waiting for the next daily read.
+ */
+export function setThreads(next: Thread[]): Promise<string> {
+  return withLock(async () => {
+    const off = await notHome()
+    if (off) return off
+    const before = await threads()
+    const has = (list: Thread[], t: Thread): boolean =>
+      list.some(x => x.postId === t.postId)
+    const removed = before.filter(t => !has(next, t))
+    const added = next.filter(t => !has(before, t))
+    await redis.set(K.threads, JSON.stringify(next))
+    for (const t of removed) await dropThread(t.postId)
+    // A finished read is reopened, so advance() reads just the new threads.
+    if (added.length) await redis.hDel(K.cycle, ['readAt'])
+    if (removed.length) await redis.del(STATS_CACHE_KEY)
+    return [
+      `Saved: the app reads ${next.length} megathread${next.length === 1 ? '' : 's'}.`,
+      added.length
+        ? 'New ones are read over the next few scheduled runs (every 5 minutes).'
+        : '',
+      removed.length
+        ? 'Everything kept from removed ones is deleted, and the post no longer counts them.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  })
 }
 
 // ── Reading one thread ────────────────────────────────────────────────────────
@@ -482,20 +562,12 @@ async function finishThread(t: T3, subreddit: string): Promise<void> {
 // ── The cycle ─────────────────────────────────────────────────────────────────
 
 async function startCycle(now: Date, force = false): Promise<void> {
-  // Threads no longer read: drop everything kept for them (records, edit
-  // fingerprints, deleted ids, read progress).
+  const list = await threads()
+  // Threads no longer read (unless a moderator added one back): drop
+  // everything kept for them.
   for (const t of RETIRED_THREADS)
-    await redis.del(
-      K.thread(t),
-      K.ids(t),
-      K.seen(t),
-      K.next(t),
-      K.posts(t),
-      K.knownNext(t),
-      K.known(t),
-      K.gone(t),
-    )
-  for (const {postId} of THREADS) {
+    if (!list.some(x => x.postId === t)) await dropThread(t)
+  for (const {postId} of list) {
     await redis.del(
       K.thread(postId),
       K.ids(postId),
@@ -523,7 +595,7 @@ export async function lastReadAt(): Promise<string | undefined> {
 /** All threads' records, merged per author. */
 export async function mergedRecords(): Promise<AppRecord[]> {
   const posts: PostRecord[] = []
-  for (const {postId} of THREADS)
+  for (const {postId} of await threads())
     for (const json of Object.values(await allHash(K.posts(postId))))
       posts.push(JSON.parse(json))
   return mergeByAuthor(posts)
@@ -585,7 +657,7 @@ async function advance(): Promise<string> {
     cycle = await redis.hGetAll(K.cycle)
   }
   if (cycle.readAt) return status() // nothing to do until the next read is due
-  for (const {postId, subreddit} of THREADS)
+  for (const {postId, subreddit} of await threads())
     if (!(await stepThread(postId, subreddit, deadline, now))) return status()
   const readAt = new Date().toISOString()
   const records = (await mergedRecords()).length
@@ -601,7 +673,7 @@ export async function status(): Promise<string> {
   if (off) return off
   const cycle = await redis.hGetAll(K.cycle)
   const parts: string[] = []
-  for (const {postId, subreddit} of THREADS) {
+  for (const {postId, subreddit} of await threads()) {
     const s = await redis.hGetAll(K.thread(postId))
     const left =
       s.phase === 'done'

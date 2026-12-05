@@ -43,6 +43,17 @@ export type StatsRsp = {
   pace?: Pace[]
 }
 
+/** A link moderators add to the post's Info tab. */
+export type Link = {label: string; url: string}
+
+/** The post's Info tab: what moderators wrote, and where the numbers come from. */
+export type InfoRsp = {
+  /** plain text, possibly several lines; '' for none */
+  announcement: string
+  links: Link[]
+  threads: {title: string; subreddit: string; url: string}[]
+}
+
 export type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
 export const Endpoint = {
   /** Scheduled every few minutes (devvit.json scheduler.tasks.sync). */
@@ -53,8 +64,15 @@ export const Endpoint = {
   OnMenuRestart: 'internal/on/menu/restart',
   OnMenuAcceptDrop: 'internal/on/menu/accept-drop',
   OnMenuCreatePost: 'internal/on/menu/create-post',
+  /** Mod tools (mod-tools.ts): the megathreads read, and the Info tab. */
+  OnMenuThreads: 'internal/on/menu/threads',
+  OnMenuReadThis: 'internal/on/menu/read-this',
+  OnMenuInfo: 'internal/on/menu/info',
+  OnFormThreads: 'internal/form/threads',
+  OnFormInfo: 'internal/form/info',
   /** The in-Reddit post's data. */
   GetStats: 'api/stats',
+  GetInfo: 'api/info',
 } as const
 
 export const EndpointMethod = {
@@ -64,5 +82,11 @@ export const EndpointMethod = {
   [Endpoint.OnMenuRestart]: 'POST',
   [Endpoint.OnMenuAcceptDrop]: 'POST',
   [Endpoint.OnMenuCreatePost]: 'POST',
+  [Endpoint.OnMenuThreads]: 'POST',
+  [Endpoint.OnMenuReadThis]: 'POST',
+  [Endpoint.OnMenuInfo]: 'POST',
+  [Endpoint.OnFormThreads]: 'POST',
+  [Endpoint.OnFormInfo]: 'POST',
   [Endpoint.GetStats]: 'GET',
+  [Endpoint.GetInfo]: 'GET',
 } as const satisfies {[endpoint: string]: 'GET' | 'POST'}

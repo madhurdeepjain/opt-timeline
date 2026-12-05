@@ -1,9 +1,15 @@
-// The in-Reddit dashboard post: recent wait times and "where are you".
-// Everything shown comes from the app's /api/stats (aggregate numbers only);
-// the filing date a visitor types stays in this page and is never sent.
+// The in-Reddit dashboard post: recent wait times and "where are you", plus an
+// Info tab with the moderators' announcement and links and the megathreads read.
+// Everything shown comes from the app's /api/stats (aggregate numbers only) and
+// /api/info; the filing date a visitor types stays in this page and is never sent.
 
 import {navigateTo} from '@devvit/web/client'
-import {Endpoint, type StatsRsp, type WaitGroup} from '../shared/api.ts'
+import {
+  Endpoint,
+  type InfoRsp,
+  type StatsRsp,
+  type WaitGroup,
+} from '../shared/api.ts'
 import {pctWithin, quantileCI} from '../shared/wait-stats.ts'
 
 /** The website: an archive of the earlier data, to 21 October 2026. */
@@ -30,6 +36,8 @@ let stats: StatsRsp | undefined
 /** Shown under the title instead of the counts when there are no numbers to show. */
 let notice = 'Loading…'
 let type: WaitGroup['type'] = 'OPT'
+let view: 'numbers' | 'info' = 'numbers'
+let info: InfoRsp | undefined
 
 const KINDS = ['standard', 'premium', 'upgraded'] as const
 
@@ -153,13 +161,75 @@ function renderSub(): void {
   sub.textContent = `${n} ${TYPE_LABELS[type]} cases approved in the last ${stats.windowDays} days. Updated ${updated}.`
 }
 
+/** A link that opens through Reddit (the post can't open pages itself). */
+function link(text: string, url: string): HTMLAnchorElement {
+  const a = document.createElement('a')
+  a.href = url
+  a.textContent = text
+  a.addEventListener('click', e => {
+    e.preventDefault()
+    navigateTo(url)
+  })
+  return a
+}
+
+function item(...children: (Node | string)[]): HTMLLIElement {
+  const li = document.createElement('li')
+  li.append(...children)
+  return li
+}
+
+function renderInfo(): void {
+  if (!info) return
+  const announcement = $<HTMLParagraphElement>('announcement')
+  announcement.textContent = info.announcement
+  announcement.hidden = !info.announcement
+  const links = $<HTMLUListElement>('links')
+  links.replaceChildren(...info.links.map(l => item(link(l.label, l.url))))
+  links.hidden = !info.links.length
+  $<HTMLDivElement>('news').hidden = !info.announcement && !info.links.length
+  $<HTMLUListElement>('threads').replaceChildren(
+    ...info.threads.map(t => {
+      const sub = document.createElement('span')
+      sub.className = 'sub-name'
+      sub.textContent = `r/${t.subreddit}`
+      // subreddit first: a long title is cut short on one line, not the name
+      return item(sub, ' ', link(t.title, t.url))
+    }),
+  )
+}
+
+/**
+ * A long announcement can outgrow the post's 512 px on a phone: then the Info
+ * tab's own content scrolls, while the title, tabs and footer stay in view.
+ */
+function fitInfo(): void {
+  const section = $<HTMLElement>('info')
+  section.style.maxHeight = ''
+  if (view !== 'info') return
+  const over = document.documentElement.scrollHeight - window.innerHeight
+  if (over > 0)
+    section.style.maxHeight = `${Math.max(section.clientHeight - over, 120)}px`
+}
+
 function render(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
-    b.setAttribute('aria-selected', String(b.dataset.type === type))
+    b.setAttribute(
+      'aria-selected',
+      String(
+        b.dataset.view === 'info'
+          ? view === 'info'
+          : view === 'numbers' && b.dataset.type === type,
+      ),
+    )
+  $<HTMLDivElement>('numbers').hidden = view !== 'numbers'
+  $<HTMLElement>('info').hidden = view !== 'info'
   renderSub()
   renderTable()
   renderPace()
   renderPosition()
+  renderInfo()
+  fitInfo()
 }
 
 /** When the last read finished, in US Eastern time: "Nov 28, 3:14 PM ET". */
@@ -189,9 +259,33 @@ async function load(): Promise<void> {
   render()
 }
 
+/** The Info tab appears once there's something to show in it. */
+async function loadInfo(): Promise<void> {
+  try {
+    const rsp = await fetch(`/${Endpoint.GetInfo}`)
+    if (!rsp.ok) return
+    info = (await rsp.json()) as InfoRsp
+  } catch {
+    return
+  }
+  const tab = document.querySelector<HTMLButtonElement>(
+    '.tabs button[data-view="info"]',
+  )
+  if (!tab) return
+  tab.hidden = !info.threads.length && !info.announcement && !info.links.length
+  // A dot on the tab when there's an announcement to read.
+  tab.classList.toggle('dot', !!info.announcement)
+  renderInfo()
+  fitInfo()
+}
+
 for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button'))
   b.addEventListener('click', () => {
-    type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'
+    if (b.dataset.view === 'info') view = 'info'
+    else {
+      view = 'numbers'
+      type = b.dataset.type === 'STEM' ? 'STEM' : 'OPT'
+    }
     render()
   })
 $<HTMLInputElement>('filed').addEventListener('input', renderPosition)
@@ -199,4 +293,6 @@ $<HTMLSelectElement>('kind').addEventListener('change', renderPosition)
 $<HTMLButtonElement>('full').addEventListener('click', () =>
   navigateTo(ARCHIVE_URL),
 )
+window.addEventListener('resize', fitInfo)
 void load()
+void loadInfo()

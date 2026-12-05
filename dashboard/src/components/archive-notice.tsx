@@ -7,7 +7,10 @@ import { THREAD_OPTIONS } from '@/lib/types'
 export const LIVE_POST_URL =
   'https://www.reddit.com/r/opt_timeline/comments/1ya2zmg/how_long_is_opt_stem_opt_taking_right_now/'
 
-/** The megathreads the Reddit app reads: keep in sync with THREADS in devvit/src/server/config.ts. */
+/**
+ * The megathreads the Reddit app reads, named by hand: moderators choose them from the app's mod menu
+ * (it starts with DEFAULT_THREADS in devvit/src/server/config.ts), so update this when they change.
+ */
 const APP_THREAD_IDS = ['1r6p9k0', '1qz1n7j']
 const APP_THREADS = THREAD_OPTIONS.filter((t) => APP_THREAD_IDS.includes(t.id))
 

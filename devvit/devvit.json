@@ -43,6 +43,27 @@
   "menu": {
     "items": [
       {
+        "label": "[OPT Timeline] Megathreads",
+        "description": "Choose which megathreads the post's numbers come from.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/threads"
+      },
+      {
+        "label": "[OPT Timeline] Read this megathread",
+        "description": "Add this post to the megathreads the app reads.",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/read-this"
+      },
+      {
+        "label": "[OPT Timeline] Announcement and links",
+        "description": "Edit what the post's Info tab shows.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/on/menu/info"
+      },
+      {
         "label": "[OPT Timeline] Run sync now",
         "description": "Advance the read / push cycle now instead of waiting for the next scheduled run.",
         "location": "subreddit",
@@ -78,6 +99,10 @@
         "endpoint": "/internal/on/menu/accept-drop"
       }
     ]
+  },
+  "forms": {
+    "threads": "/internal/form/threads",
+    "info": "/internal/form/info"
   },
   "dev": {
     "subreddit": "opt_timeline_dev"

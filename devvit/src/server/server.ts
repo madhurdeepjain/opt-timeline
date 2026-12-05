@@ -9,8 +9,17 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type InfoRsp,
   type StatsRsp,
 } from '../shared/api.ts'
+import {
+  getInfo,
+  onFormInfo,
+  onFormThreads,
+  onMenuInfo,
+  onMenuReadThis,
+  onMenuThreads,
+} from './mod-tools.ts'
 import {getStats} from './stats.ts'
 import {
   acceptDrop,
@@ -21,7 +30,7 @@ import {
   tick,
 } from './sync.ts'
 
-type AnyRsp = UiResponse | TriggerResponse | ErrorRsp | StatsRsp
+type AnyRsp = UiResponse | TriggerResponse | ErrorRsp | StatsRsp | InfoRsp
 
 export async function onReq(
   reqMsg: IncomingMessage,
@@ -67,8 +76,28 @@ async function route(
       case Endpoint.OnMenuCreatePost:
         rsp = await createPost()
         break
+      case Endpoint.OnMenuThreads:
+        rsp = await onMenuThreads()
+        break
+      case Endpoint.OnMenuReadThis:
+        rsp = await onMenuReadThis(
+          ((await readJson(reqMsg)) as {targetId?: string}).targetId ?? '',
+        )
+        break
+      case Endpoint.OnMenuInfo:
+        rsp = await onMenuInfo()
+        break
+      case Endpoint.OnFormThreads:
+        rsp = await onFormThreads(await readJson(reqMsg))
+        break
+      case Endpoint.OnFormInfo:
+        rsp = await onFormInfo(await readJson(reqMsg))
+        break
       case Endpoint.GetStats:
         rsp = await getStats()
+        break
+      case Endpoint.GetInfo:
+        rsp = await getInfo()
         break
       default:
         endpoint satisfies never
@@ -99,6 +128,14 @@ async function createPost(): Promise<UiResponse> {
     },
     navigateTo: post.url,
   }
+}
+
+/** A request's JSON body (menu items: {location, targetId}; forms: the values). */
+async function readJson(req: IncomingMessage): Promise<Record<string, never>> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  const text = Buffer.concat(chunks).toString('utf8')
+  return text ? (JSON.parse(text) as Record<string, never>) : {}
 }
 
 function toast(text: string): UiResponse {
